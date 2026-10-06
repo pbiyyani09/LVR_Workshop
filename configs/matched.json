@@ -1,0 +1,90 @@
+{
+ "ham": {
+  "slotdx": {
+   "params": 2812743,
+   "flops": 584003584
+  },
+  "b2": {
+   "kw": {
+    "mlp_hidden": 1248,
+    "mlp_layers": 2
+   },
+   "params": 2781799,
+   "flops": 122981440
+  },
+  "b2f": {
+   "kw": {
+    "D": 240,
+    "L": 2,
+    "heads": 4,
+    "mlp_ratio": 2
+   },
+   "params": 1715527,
+   "flops": 581440800
+  },
+  "b2d": {
+   "kw": {
+    "D": 272,
+    "L": 1,
+    "heads": 4,
+    "mlp_ratio": 4,
+    "mlp_hidden": 832,
+    "mlp_layers": 2
+   },
+   "params": 2817031,
+   "flops": 589403520
+  },
+  "rg": {
+   "kw": {
+    "D": 384,
+    "heads": 8
+   },
+   "params": 2666119,
+   "flops": 545007360
+  }
+ },
+ "aptos": {
+  "slotdx": {
+   "params": 2808645,
+   "flops": 1165955072
+  },
+  "b2": {
+   "kw": {
+    "mlp_hidden": 1248,
+    "mlp_layers": 2
+   },
+   "params": 2779301,
+   "flops": 269777088
+  },
+  "b2f": {
+   "kw": {
+    "D": 256,
+    "L": 1,
+    "heads": 4,
+    "mlp_ratio": 4
+   },
+   "params": 1679621,
+   "flops": 1173555712
+  },
+  "b2d": {
+   "kw": {
+    "D": 256,
+    "L": 1,
+    "heads": 4,
+    "mlp_ratio": 4,
+    "mlp_hidden": 960,
+    "mlp_layers": 2
+   },
+   "params": 2856261,
+   "flops": 1175897472
+  },
+  "rg": {
+   "kw": {
+    "D": 384,
+    "heads": 8
+   },
+   "params": 2665349,
+   "flops": 1207083264
+  }
+ }
+}
