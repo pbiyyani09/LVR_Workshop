@@ -1,0 +1,74 @@
+\begin{table*}[!tb]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{lcccccc}
+\toprule
+Head & Macro-AUC & Bal. acc. & Macro-F1 & Acc. & Mel. AUC & FLOPs (M) \\
+\midrule
+\method{} ($T{=}3$) & 0.953\,{\scriptsize$\pm$0.002} & 0.665\,{\scriptsize$\pm$0.010} & 0.633\,{\scriptsize$\pm$0.005} & 0.791\,{\scriptsize$\pm$0.009} & 0.897\,{\scriptsize$\pm$0.010} & 584 \\
+\method{} $T{=}1$ (B4) & 0.953\,{\scriptsize$\pm$0.003} & 0.669\,{\scriptsize$\pm$0.008} & 0.663\,{\scriptsize$\pm$0.004} & 0.816\,{\scriptsize$\pm$0.008} & 0.898\,{\scriptsize$\pm$0.002} & 228 \\
+Untied unroll (B3) & 0.951\,{\scriptsize$\pm$0.003} & 0.672\,{\scriptsize$\pm$0.014} & 0.661\,{\scriptsize$\pm$0.028} & 0.807\,{\scriptsize$\pm$0.021} & 0.896\,{\scriptsize$\pm$0.009} & 584 \\
+Slot Attention (SA) & 0.940\,{\scriptsize$\pm$0.003} & 0.658\,{\scriptsize$\pm$0.015} & 0.617\,{\scriptsize$\pm$0.010} & 0.772\,{\scriptsize$\pm$0.015} & 0.884\,{\scriptsize$\pm$0.009} & 306 \\
+Recurrent glimpse (RG) & 0.946\,{\scriptsize$\pm$0.004} & 0.653\,{\scriptsize$\pm$0.021} & 0.646\,{\scriptsize$\pm$0.026} & 0.801\,{\scriptsize$\pm$0.020} & 0.893\,{\scriptsize$\pm$0.008} & 545 \\
+Mean pool (B0) & 0.919\,{\scriptsize$\pm$0.001} & 0.616\,{\scriptsize$\pm$0.011} & 0.515\,{\scriptsize$\pm$0.006} & 0.688\,{\scriptsize$\pm$0.006} & 0.842\,{\scriptsize$\pm$0.001} & 0 \\
+Attention pool (B1) & 0.949\,{\scriptsize$\pm$0.002} & 0.654\,{\scriptsize$\pm$0.011} & 0.651\,{\scriptsize$\pm$0.004} & 0.807\,{\scriptsize$\pm$0.003} & 0.892\,{\scriptsize$\pm$0.003} & 119 \\
+Attentive probe (AP) & 0.946\,{\scriptsize$\pm$0.001} & 0.647\,{\scriptsize$\pm$0.010} & 0.656\,{\scriptsize$\pm$0.012} & 0.811\,{\scriptsize$\pm$0.005} & 0.896\,{\scriptsize$\pm$0.007} & 128 \\
+Param-matched (B2) & 0.944\,{\scriptsize$\pm$0.004} & 0.638\,{\scriptsize$\pm$0.018} & 0.621\,{\scriptsize$\pm$0.020} & 0.795\,{\scriptsize$\pm$0.020} & 0.892\,{\scriptsize$\pm$0.010} & 123 \\
+FLOP-matched (B2F) & 0.940\,{\scriptsize$\pm$0.004} & 0.632\,{\scriptsize$\pm$0.010} & 0.637\,{\scriptsize$\pm$0.014} & 0.788\,{\scriptsize$\pm$0.029} & 0.887\,{\scriptsize$\pm$0.010} & 581 \\
+Dual-matched (B2D) & 0.945\,{\scriptsize$\pm$0.003} & 0.646\,{\scriptsize$\pm$0.009} & 0.631\,{\scriptsize$\pm$0.012} & 0.798\,{\scriptsize$\pm$0.015} & 0.898\,{\scriptsize$\pm$0.005} & 589 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{HAM10000: all metrics, mean$\pm$std over five seeds.}
+\label{tab:s-full-ham}
+\end{table*}
+
+\begin{table*}[!tb]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{lcccccc}
+\toprule
+Head & QWK & Macro-AUC & Bal. acc. & Macro-F1 & Acc. & FLOPs (M) \\
+\midrule
+\method{} ($T{=}3$) & 0.900\,{\scriptsize$\pm$0.012} & 0.943\,{\scriptsize$\pm$0.006} & 0.667\,{\scriptsize$\pm$0.023} & 0.646\,{\scriptsize$\pm$0.027} & 0.807\,{\scriptsize$\pm$0.016} & 1166 \\
+\method{} $T{=}1$ (B4) & 0.912\,{\scriptsize$\pm$0.007} & 0.945\,{\scriptsize$\pm$0.002} & 0.661\,{\scriptsize$\pm$0.022} & 0.656\,{\scriptsize$\pm$0.015} & 0.827\,{\scriptsize$\pm$0.014} & 464 \\
+Untied unroll (B3) & 0.907\,{\scriptsize$\pm$0.009} & 0.945\,{\scriptsize$\pm$0.004} & 0.671\,{\scriptsize$\pm$0.028} & 0.687\,{\scriptsize$\pm$0.025} & 0.850\,{\scriptsize$\pm$0.009} & 1166 \\
+Slot Attention (SA) & 0.893\,{\scriptsize$\pm$0.008} & 0.939\,{\scriptsize$\pm$0.006} & 0.642\,{\scriptsize$\pm$0.030} & 0.629\,{\scriptsize$\pm$0.033} & 0.805\,{\scriptsize$\pm$0.020} & 629 \\
+Recurrent glimpse (RG) & 0.897\,{\scriptsize$\pm$0.006} & 0.938\,{\scriptsize$\pm$0.006} & 0.657\,{\scriptsize$\pm$0.019} & 0.661\,{\scriptsize$\pm$0.024} & 0.833\,{\scriptsize$\pm$0.013} & 1207 \\
+Mean pool (B0) & 0.880\,{\scriptsize$\pm$0.012} & 0.923\,{\scriptsize$\pm$0.002} & 0.625\,{\scriptsize$\pm$0.019} & 0.596\,{\scriptsize$\pm$0.020} & 0.792\,{\scriptsize$\pm$0.008} & 0 \\
+Attention pool (B1) & 0.900\,{\scriptsize$\pm$0.014} & 0.946\,{\scriptsize$\pm$0.005} & 0.651\,{\scriptsize$\pm$0.034} & 0.646\,{\scriptsize$\pm$0.029} & 0.817\,{\scriptsize$\pm$0.010} & 266 \\
+Attentive probe (AP) & 0.905\,{\scriptsize$\pm$0.005} & 0.946\,{\scriptsize$\pm$0.004} & 0.663\,{\scriptsize$\pm$0.011} & 0.660\,{\scriptsize$\pm$0.015} & 0.826\,{\scriptsize$\pm$0.015} & 275 \\
+Param-matched (B2) & 0.883\,{\scriptsize$\pm$0.006} & 0.940\,{\scriptsize$\pm$0.004} & 0.672\,{\scriptsize$\pm$0.011} & 0.671\,{\scriptsize$\pm$0.009} & 0.836\,{\scriptsize$\pm$0.004} & 270 \\
+FLOP-matched (B2F) & 0.905\,{\scriptsize$\pm$0.004} & 0.951\,{\scriptsize$\pm$0.003} & 0.669\,{\scriptsize$\pm$0.014} & 0.667\,{\scriptsize$\pm$0.023} & 0.832\,{\scriptsize$\pm$0.023} & 1174 \\
+Dual-matched (B2D) & 0.897\,{\scriptsize$\pm$0.009} & 0.943\,{\scriptsize$\pm$0.002} & 0.672\,{\scriptsize$\pm$0.015} & 0.676\,{\scriptsize$\pm$0.015} & 0.837\,{\scriptsize$\pm$0.009} & 1176 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{APTOS-2019: all metrics, mean$\pm$std over five seeds.}
+\label{tab:s-full-aptos}
+\end{table*}
+
+\begin{table*}[!tb]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{lcccc}
+\toprule
+Head & Acc. & Bal. acc. & Macro-F1 & FLOPs (M) \\
+\midrule
+\method{} ($T{=}3$) & 0.859\,{\scriptsize$\pm$0.004} & 0.860\,{\scriptsize$\pm$0.004} & 0.858\,{\scriptsize$\pm$0.004} & 585 \\
+\method{} $T{=}1$ (B4) & 0.852\,{\scriptsize$\pm$0.002} & 0.853\,{\scriptsize$\pm$0.003} & 0.851\,{\scriptsize$\pm$0.002} & 229 \\
+Untied unroll (B3) & 0.851\,{\scriptsize$\pm$0.004} & 0.853\,{\scriptsize$\pm$0.004} & 0.851\,{\scriptsize$\pm$0.004} & 585 \\
+Slot Attention (SA) & 0.849\,{\scriptsize$\pm$0.009} & 0.850\,{\scriptsize$\pm$0.009} & 0.848\,{\scriptsize$\pm$0.010} & 306 \\
+Recurrent glimpse (RG) & 0.860\,{\scriptsize$\pm$0.004} & 0.861\,{\scriptsize$\pm$0.004} & 0.860\,{\scriptsize$\pm$0.004} & 545 \\
+Mean pool (B0) & 0.607\,{\scriptsize$\pm$0.004} & 0.610\,{\scriptsize$\pm$0.004} & 0.610\,{\scriptsize$\pm$0.004} & 0 \\
+Attention pool (B1) & 0.826\,{\scriptsize$\pm$0.011} & 0.827\,{\scriptsize$\pm$0.011} & 0.825\,{\scriptsize$\pm$0.012} & 119 \\
+Attentive probe (AP) & 0.833\,{\scriptsize$\pm$0.006} & 0.834\,{\scriptsize$\pm$0.006} & 0.833\,{\scriptsize$\pm$0.006} & 129 \\
+Param-matched (B2) & 0.841\,{\scriptsize$\pm$0.004} & 0.842\,{\scriptsize$\pm$0.004} & 0.839\,{\scriptsize$\pm$0.004} & 124 \\
+FLOP-matched (B2F) & 0.836\,{\scriptsize$\pm$0.006} & 0.837\,{\scriptsize$\pm$0.006} & 0.835\,{\scriptsize$\pm$0.006} & 588 \\
+Dual-matched (B2D) & 0.848\,{\scriptsize$\pm$0.002} & 0.849\,{\scriptsize$\pm$0.002} & 0.848\,{\scriptsize$\pm$0.002} & 584 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{CUB-200: all metrics, mean$\pm$std over five seeds.}
+\label{tab:s-full-cub}
+\end{table*}

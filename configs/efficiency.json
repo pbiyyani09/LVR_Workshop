@@ -1,0 +1,206 @@
+{
+ "ham": {
+  "slotdx": {
+   "params": 2812743,
+   "flops": 584003584,
+   "head_ms": 1.8638287333790988,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "sa": {
+   "params": 1219847,
+   "flops": 306146816,
+   "head_ms": 0.9059118433409216,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "rg": {
+   "params": 2666119,
+   "flops": 545007360,
+   "head_ms": 0.7417649899919828,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b0": {
+   "params": 2695,
+   "flops": 5376,
+   "head_ms": 0.020993570021043222,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b1": {
+   "params": 890375,
+   "flops": 119213568,
+   "head_ms": 0.25071950998002046,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "ap": {
+   "params": 904711,
+   "flops": 128413696,
+   "head_ms": 0.2881660933295886,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b2": {
+   "params": 2781799,
+   "flops": 122981440,
+   "head_ms": 0.28642399998110096,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b2f": {
+   "params": 1715527,
+   "flops": 581440800,
+   "head_ms": 0.8000034266539539,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b2d": {
+   "params": 2817031,
+   "flops": 589403520,
+   "head_ms": 0.6398639699909836,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b4": {
+   "params": 2812743,
+   "flops": 228372480,
+   "head_ms": 0.6442810533432446,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b3": {
+   "params": 8206279,
+   "flops": 584003584,
+   "head_ms": 1.8998600000243946,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  }
+ },
+ "aptos": {
+  "slotdx": {
+   "params": 2808645,
+   "flops": 1165955072,
+   "head_ms": 1.8923926700275235,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "sa": {
+   "params": 1219333,
+   "flops": 628582912,
+   "head_ms": 0.8713943733406874,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "rg": {
+   "params": 2665349,
+   "flops": 1207083264,
+   "head_ms": 0.6807471099697674,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b0": {
+   "params": 1925,
+   "flops": 3840,
+   "head_ms": 0.023129763333903007,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b1": {
+   "params": 889861,
+   "flops": 266013184,
+   "head_ms": 0.2390208733656133,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "ap": {
+   "params": 900613,
+   "flops": 275206144,
+   "head_ms": 0.2717953867007357,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b2": {
+   "params": 2779301,
+   "flops": 269777088,
+   "head_ms": 0.36892214668720646,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b2f": {
+   "params": 1679621,
+   "flops": 1173555712,
+   "head_ms": 0.4463761133471659,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b2d": {
+   "params": 2856261,
+   "flops": 1175897472,
+   "head_ms": 0.5146015733286428,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b4": {
+   "params": 2808645,
+   "flops": 464293888,
+   "head_ms": 0.7930230500157147,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b3": {
+   "params": 8202181,
+   "flops": 1165955072,
+   "head_ms": 1.854514030031472,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  }
+ },
+ "cub": {
+  "slotdx": {
+   "params": 3208200,
+   "flops": 584794112,
+   "head_ms": 1.9255691166714919,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "sa": {
+   "params": 1269448,
+   "flops": 306245632,
+   "head_ms": 0.8880119266298909,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "rg": {
+   "params": 2740424,
+   "flops": 545155584,
+   "head_ms": 0.7252178800020678,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b0": {
+   "params": 77000,
+   "flops": 153600,
+   "head_ms": 0.022993366680263232,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b1": {
+   "params": 939976,
+   "flops": 119312384,
+   "head_ms": 0.25475156333413906,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "ap": {
+   "params": 1300168,
+   "flops": 129204224,
+   "head_ms": 0.2865850966675983,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b2": {
+   "params": 3216264,
+   "flops": 123849216,
+   "head_ms": 0.2855817400268279,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b2f": {
+   "params": 1942280,
+   "flops": 587663616,
+   "head_ms": 0.5815839433732132,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b2d": {
+   "params": 3219320,
+   "flops": 584435712,
+   "head_ms": 0.8548704167090666,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b4": {
+   "params": 3208200,
+   "flops": 229163008,
+   "head_ms": 1.144927199978459,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  },
+  "b3": {
+   "params": 8601736,
+   "flops": 584794112,
+   "head_ms": 1.908695976647626,
+   "gpu": "NVIDIA GeForce RTX 4080 SUPER"
+  }
+ }
+}

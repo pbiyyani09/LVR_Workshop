@@ -1,0 +1,27 @@
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{lccccc|cc}
+\toprule
+ & HAM10000 & APTOS-2019 & Messidor-2$^\dagger$ & IDRiD$^\dagger$ & CUB-200 & Params & FLOPs \\
+Head & macro-AUC & QWK & QWK & QWK & top-1 (\%) & (M) & (M) \\
+\midrule
+\method{} ($T{=}3$) & 0.953\,{\scriptsize$\pm$0.002} & 0.900\,{\scriptsize$\pm$0.012} & 0.611\,{\scriptsize$\pm$0.012} & 0.792\,{\scriptsize$\pm$0.012} & 85.9\,{\scriptsize$\pm$0.4} & 2.81 & 584 \\
+\method{} $T{=}1$ (B4) & \textbf{0.953\,{\scriptsize$\pm$0.003}} & \textbf{0.912\,{\scriptsize$\pm$0.007}} & \textbf{0.628\,{\scriptsize$\pm$0.012}} & 0.772\,{\scriptsize$\pm$0.009} & 85.2\,{\scriptsize$\pm$0.2} & 2.81 & 228 \\
+\midrule
+Untied unroll (B3) & 0.951\,{\scriptsize$\pm$0.003} & 0.907\,{\scriptsize$\pm$0.009} & 0.616\,{\scriptsize$\pm$0.011} & 0.778\,{\scriptsize$\pm$0.006} & 85.1\,{\scriptsize$\pm$0.4} & 8.21 & 584 \\
+Slot Attention (SA) & 0.940\,{\scriptsize$\pm$0.003} & 0.893\,{\scriptsize$\pm$0.008} & 0.576\,{\scriptsize$\pm$0.031} & 0.799\,{\scriptsize$\pm$0.017} & 84.9\,{\scriptsize$\pm$0.9} & 1.22 & 306 \\
+Recurrent glimpse (RG) & 0.946\,{\scriptsize$\pm$0.004} & 0.897\,{\scriptsize$\pm$0.006} & 0.610\,{\scriptsize$\pm$0.042} & 0.778\,{\scriptsize$\pm$0.012} & \textbf{86.0\,{\scriptsize$\pm$0.4}} & 2.67 & 545 \\
+\midrule
+Mean pool (B0) & 0.919\,{\scriptsize$\pm$0.001} & 0.880\,{\scriptsize$\pm$0.012} & 0.408\,{\scriptsize$\pm$0.029} & 0.799\,{\scriptsize$\pm$0.016} & 60.7\,{\scriptsize$\pm$0.4} & 0.00 & 0 \\
+Attention pool (B1) & 0.949\,{\scriptsize$\pm$0.002} & 0.900\,{\scriptsize$\pm$0.014} & 0.596\,{\scriptsize$\pm$0.018} & \textbf{0.805\,{\scriptsize$\pm$0.014}} & 82.6\,{\scriptsize$\pm$1.1} & 0.89 & 119 \\
+Attentive probe (AP) & 0.946\,{\scriptsize$\pm$0.001} & 0.905\,{\scriptsize$\pm$0.005} & 0.611\,{\scriptsize$\pm$0.016} & 0.792\,{\scriptsize$\pm$0.012} & 83.3\,{\scriptsize$\pm$0.6} & 0.90 & 128 \\
+Param-matched (B2) & 0.944\,{\scriptsize$\pm$0.004} & 0.883\,{\scriptsize$\pm$0.006} & 0.502\,{\scriptsize$\pm$0.030} & 0.778\,{\scriptsize$\pm$0.006} & 84.1\,{\scriptsize$\pm$0.4} & 2.78 & 123 \\
+FLOP-matched (B2F) & 0.940\,{\scriptsize$\pm$0.004} & 0.905\,{\scriptsize$\pm$0.004} & 0.610\,{\scriptsize$\pm$0.018} & 0.779\,{\scriptsize$\pm$0.018} & 83.6\,{\scriptsize$\pm$0.6} & 1.72 & 581 \\
+Dual-matched (B2D) & 0.945\,{\scriptsize$\pm$0.003} & 0.897\,{\scriptsize$\pm$0.009} & 0.585\,{\scriptsize$\pm$0.021} & 0.781\,{\scriptsize$\pm$0.015} & 84.8\,{\scriptsize$\pm$0.2} & 2.82 & 589 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{Test performance of every head on frozen DINOv2-S tokens (mean$\pm$std over five seeds; best non-trivial head in bold). $^\dagger$External test sets evaluated with the APTOS-2019-trained heads, no retraining. Parameters and FLOPs are for HAM10000 (257 tokens); APTOS-2019 uses 577 tokens (\cref{tab:s-eff}). B2, B2F and B2D are matched to \method{} in parameters, FLOPs, and both, within 3\%.}
+\label{tab:main}
+\end{table*}

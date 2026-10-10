@@ -86,5 +86,49 @@
    "params": 2665349,
    "flops": 1207083264
   }
+ },
+ "cub": {
+  "slotdx": {
+   "params": 3208200,
+   "flops": 584794112
+  },
+  "b2": {
+   "kw": {
+    "mlp_hidden": 1312,
+    "mlp_layers": 2
+   },
+   "params": 3216264,
+   "flops": 123849216
+  },
+  "b2f": {
+   "kw": {
+    "D": 272,
+    "L": 1,
+    "heads": 4,
+    "mlp_ratio": 4
+   },
+   "params": 1942280,
+   "flops": 587663616
+  },
+  "b2d": {
+   "kw": {
+    "D": 240,
+    "L": 2,
+    "heads": 4,
+    "mlp_ratio": 2,
+    "mlp_hidden": 1024,
+    "mlp_layers": 2
+   },
+   "params": 3219320,
+   "flops": 584435712
+  },
+  "rg": {
+   "kw": {
+    "D": 384,
+    "heads": 8
+   },
+   "params": 2740424,
+   "flops": 545155584
+  }
  }
 }

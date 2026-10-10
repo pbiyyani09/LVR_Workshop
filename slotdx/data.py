@@ -12,7 +12,13 @@ APTOS_CLASSES = ["0", "1", "2", "3", "4"]
 DATASETS = {
     "ham": dict(classes=HAM_CLASSES, img_size=224, primary="macro_auc"),
     "aptos": dict(classes=APTOS_CLASSES, img_size=336, primary="qwk"),
+    # external test-only sets for models trained on APTOS-2019 (same 5-grade ICDR scale, same preprocessing)
+    "messidor": dict(classes=APTOS_CLASSES, img_size=336, primary="qwk"),
+    "idrid": dict(classes=APTOS_CLASSES, img_size=336, primary="qwk"),
+    # third, non-medical dataset: fine-grained birds (200 classes); top-1 accuracy is primary
+    "cub": dict(classes=[str(i) for i in range(200)], img_size=224, primary="acc"),
 }
+FUNDUS = ("aptos", "messidor", "idrid")
 
 
 def index_ham(root, seed=0):
@@ -64,8 +70,49 @@ def index_aptos(root, seed=0):
     return meta[["image_id", "path", "label", "split"]]
 
 
+def index_messidor(root, seed=0):
+    """Messidor-2 images (Kaggle mariaherrerot/messidor2preprocess) with the adjudicated grades of Krause et al.
+    (google-brain/messidor2-dr-grades); ungradable images are dropped. All images are test."""
+    g = pd.read_csv(glob.glob(os.path.join(root, "**", "messidor2-dr-grades", "messidor_data.csv"), recursive=True)[0])
+    g = g[(g.adjudicated_gradable == 1) & g.adjudicated_dr_grade.notna()]
+    stem = lambda f: os.path.splitext(os.path.basename(f))[0].lower()  # grades say .jpg, files are .JPG
+    paths = {stem(p): p for p in glob.glob(os.path.join(root, "**", "preprocess", "*"), recursive=True)}
+    meta = pd.DataFrame(dict(image_id=g.image_id, path=g.image_id.map(stem).map(paths), label=g.adjudicated_dr_grade.astype(int)))
+    meta = meta.dropna(subset=["path"]).reset_index(drop=True)
+    meta["split"] = "test"
+    return meta
+
+
+def index_idrid(root, seed=0):
+    """IDRiD disease-grading images (Kaggle mariaherrerot/idrid-dataset), train and test parts together. All test."""
+    g = pd.read_csv(glob.glob(os.path.join(root, "**", "idrid_labels.csv"), recursive=True)[0]).iloc[:, :2]
+    g.columns = ["image_id", "label"]
+    paths = {os.path.splitext(os.path.basename(p))[0]: p for p in glob.glob(os.path.join(root, "**", "Imagenes", "*.jpg"), recursive=True)}
+    meta = pd.DataFrame(dict(image_id=g.image_id, path=g.image_id.map(paths), label=g.label.astype(int)))
+    meta = meta.dropna(subset=["path"]).reset_index(drop=True)
+    meta["split"] = "test"
+    return meta
+
+
+def index_cub(root, seed=0):
+    """CUB-200-2011: official train/test split; 10% of train (stratified) held out for validation."""
+    d = glob.glob(os.path.join(root, "**", "images.txt"), recursive=True)[0]
+    d = os.path.dirname(d)
+    rd = lambda f, cols: pd.read_csv(os.path.join(d, f), sep=" ", names=cols)
+    meta = rd("images.txt", ["i", "rel"]).merge(rd("image_class_labels.txt", ["i", "c"]), on="i").merge(rd("train_test_split.txt", ["i", "is_train"]), on="i")
+    meta["path"] = meta.rel.map(lambda r: os.path.join(d, "images", r))
+    meta["label"] = meta.c - 1
+    meta["image_id"] = meta.i
+    tr_idx = np.where(meta.is_train == 1)[0]
+    tr, va = train_test_split(tr_idx, test_size=0.1, stratify=meta.label.values[tr_idx], random_state=seed)
+    meta["split"] = "test"
+    meta.loc[tr, "split"], meta.loc[va, "split"] = "train", "val"
+    return meta[["image_id", "path", "label", "split"]]
+
+
 def index_dataset(name, root, seed=0):
-    return {"ham": index_ham, "aptos": index_aptos}[name](root, seed)
+    return {"ham": index_ham, "aptos": index_aptos, "messidor": index_messidor, "idrid": index_idrid,
+            "cub": index_cub}[name](root, seed)
 
 
 def crop_fundus(img, thresh=10):

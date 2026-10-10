@@ -18,7 +18,7 @@ from sklearn.metrics import roc_auc_score
 
 from . import models
 from .data import DATASETS
-from .train import Features, autocast
+from .train import Features, autocast, open_split
 from .metrics import primary
 
 dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -66,20 +66,28 @@ def all_states(model, feats, bs=128):
 
 # ------------------------------------------------------------------ H2: probes
 
-def fit_probe(Ztr, ytr, Zva, yva, C, dataset, wds=(1e-4, 1e-3, 1e-2, 1e-1), iters=300):
+def fit_probe(Ztr, ytr, Zva, yva, C, dataset, lams=(0.007, 0.07, 0.7), iters=200):
+    """L2-regularised multinomial logistic regression (exact, full-batch L-BFGS on GPU) on standardised
+    features, class-balanced; the penalty is chosen on validation. lam = 1/(2*C*n) in sklearn terms,
+    i.e. the default grid corresponds to sklearn C ~ {1e-2, 1e-3, 1e-4} at n ~ 7k."""
     mu, sd = Ztr.mean(0, keepdim=True), Ztr.std(0, keepdim=True) + 1e-6
-    f = lambda Z: ((Z - mu) / sd).to(dev)
+    f = lambda Z: ((Z - mu) / sd).to(dev).float()
     Xtr, Xva = f(Ztr), f(Zva)
     yt = torch.as_tensor(ytr, device=dev)
     cnt = np.bincount(ytr, minlength=C)
     w = torch.tensor(cnt.sum() / (C * np.maximum(cnt, 1)), dtype=torch.float32, device=dev)
     best = None
-    for wd in wds:
+    for lam in lams:
         lin = torch.nn.Linear(Xtr.shape[1], C).to(dev)
-        opt = torch.optim.AdamW(lin.parameters(), lr=1e-2, weight_decay=wd)
-        for _ in range(iters):
-            loss = F.cross_entropy(lin(Xtr), yt, weight=w)
-            opt.zero_grad(); loss.backward(); opt.step()
+        torch.nn.init.zeros_(lin.weight); torch.nn.init.zeros_(lin.bias)
+        opt = torch.optim.LBFGS(lin.parameters(), lr=1, max_iter=iters, history_size=20, line_search_fn="strong_wolfe")
+
+        def closure():
+            opt.zero_grad()
+            loss = F.cross_entropy(lin(Xtr), yt, weight=w) + lam * lin.weight.pow(2).sum()
+            loss.backward()
+            return loss
+        opt.step(closure)
         with torch.no_grad():
             pv = lin(Xva).softmax(-1).cpu().numpy()
         s = primary(pv, yva, dataset)
@@ -216,8 +224,10 @@ def slot_ablation(model, te, Str, C, t_star, n_boot=1000, q=0.05, bs=256):
             out.append(l.argmax(1).cpu().numpy())
         preds[k] = np.concatenate(out)
 
-    def recall(p, yy):
-        return np.array([(p[yy == c] == c).mean() if (yy == c).any() else np.nan for c in range(C)])
+    def recall(p, yy):  # vectorised per-class recall (nan for classes absent from the resample)
+        tot = np.bincount(yy, minlength=C).astype(float)
+        hit = np.bincount(yy[p == yy], minlength=C).astype(float)
+        return np.where(tot > 0, hit / np.maximum(tot, 1), np.nan)
 
     eff = np.stack([recall(preds[k], y) - recall(base, y) for k in range(K)])  # K x C
     rng = np.random.default_rng(0)
@@ -250,13 +260,21 @@ def main(argv=None):
     ap.add_argument("--features", default="features")
     ap.add_argument("--t_star", type=int, nargs="+", default=None)
     ap.add_argument("--skip_probes", action="store_true")
+    ap.add_argument("--probes_only", action="store_true", help="recompute probes, keep swap/ablation results")
     args = ap.parse_args(argv)
     out_path = os.path.join(args.run, "analysis.json")
     model, a, cfg = load_run(args.run)
     C = len(DATASETS[a["dataset"]]["classes"])
-    tr = Features(args.features, a["dataset"], "train", dev, views=1)
-    va = Features(args.features, a["dataset"], "val", dev).to_gpu()
-    te = Features(args.features, a["dataset"], "test", dev).to_gpu()
+    zf = a.get("zoom_features")
+    tr = open_split(args.features, zf, a["dataset"], "train", dev, views=1)
+    va = open_split(args.features, zf, a["dataset"], "val", dev).to_gpu()
+    te = open_split(args.features, zf, a["dataset"], "test", dev).to_gpu()
+    if args.probes_only:
+        res = json.load(open(out_path)) if os.path.exists(out_path) else {}
+        res["probes"], _ = probe_suite(model, tr, va, te, a, C, cfg)
+        print("probes", np.round(res["probes"]["per_step"], 4).tolist(), "Δ", np.round(res["probes"]["last_minus_first"], 4).tolist())
+        json.dump(res, open(out_path, "w"), indent=1)
+        return
     res = {}
     if not args.skip_probes:
         res["probes"], Str = probe_suite(model, tr, va, te, a, C, cfg)

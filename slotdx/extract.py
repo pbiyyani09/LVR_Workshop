@@ -12,7 +12,7 @@ import timm
 from torch.utils.data import Dataset, DataLoader
 from tqdm import tqdm
 
-from .data import DATASETS, index_dataset, load_image
+from .data import DATASETS, FUNDUS, index_dataset, load_image
 
 MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
 VIEWS = [lambda x: x, lambda x: x.flip(-1), lambda x: x.flip(-2), lambda x: x.flip(-1).flip(-2)]
@@ -36,6 +36,16 @@ def build_backbone(img_size, device):
     return m.eval().to(device)
 
 
+def forward_tokens(net, x, mid_block=None):
+    """Final-normed tokens [B, 1+P, 384], or the residual stream after `mid_block` blocks."""
+    if mid_block is None:
+        return net.forward_features(x)
+    x = net.norm_pre(net.patch_drop(net._pos_embed(net.patch_embed(x))))
+    for b in net.blocks[:mid_block]:
+        x = b(x)
+    return x
+
+
 @torch.no_grad()
 def main():
     ap = argparse.ArgumentParser()
@@ -43,6 +53,12 @@ def main():
     ap.add_argument("--root", required=True)
     ap.add_argument("--out", default="features")
     ap.add_argument("--train_views", type=int, default=4)
+    ap.add_argument("--eval_views", type=int, default=1, help="flip views cached for val/test (TTA)")
+    ap.add_argument("--mid_block", type=int, default=None,
+                    help="cache tokens after this many blocks (no final norm) for the unfrozen control")
+    ap.add_argument("--splits", nargs="+", default=["train", "val", "test"])
+    ap.add_argument("--zoom", action="store_true",
+                    help="cache patch tokens of the four quadrants of the image at 2x resolution (no CLS)")
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
@@ -52,22 +68,33 @@ def main():
     out = os.path.join(args.out, args.dataset)
     os.makedirs(out, exist_ok=True)
     meta = index_dataset(args.dataset, os.path.expanduser(args.root))
-    meta.to_csv(os.path.join(out, "meta.csv"), index=False)
+    meta_path = os.path.join(out, "meta.csv")
+    if not os.path.exists(meta_path):
+        meta.to_csv(meta_path, index=False)
     print(meta.groupby("split").size().to_dict(), "| classes:", meta.groupby("label").size().to_dict())
 
     net = build_backbone(cfg["img_size"], device)
-    for split in ["train", "val", "test"]:
+    size = cfg["img_size"] * (2 if args.zoom else 1)
+    for split in args.splits:
         sub = meta[meta.split == split]
-        dl = DataLoader(Images(sub.path, cfg["img_size"], args.dataset == "aptos"),
+        if not len(sub):
+            continue
+        dl = DataLoader(Images(sub.path, size, args.dataset in FUNDUS),
                         batch_size=args.batch, num_workers=args.workers)
-        n_views = args.train_views if split == "train" else 1
+        n_views = args.train_views if split == "train" else args.eval_views
         arrs = None
         i = 0
         for x in tqdm(dl, desc=f"{args.dataset}/{split}"):
             x = x.to(device)
             for v in range(n_views):
                 with torch.autocast(device, dtype=torch.float16, enabled=device == "cuda"):
-                    tok = net.forward_features(VIEWS[v](x))  # [B, 1+P, 384], final-norm applied
+                    xv = VIEWS[v](x)
+                    if args.zoom:  # 2x image -> four s x s quadrants -> concatenated patch tokens
+                        s_ = cfg["img_size"]
+                        quads = [xv[..., i:i + s_, j:j + s_] for i in (0, s_) for j in (0, s_)]
+                        tok = torch.cat([forward_tokens(net, q, args.mid_block)[:, 1:] for q in quads], 1)
+                    else:
+                        tok = forward_tokens(net, xv, args.mid_block)
                 if arrs is None:
                     arrs = [np.lib.format.open_memmap(os.path.join(out, f"{split}_v{k}.npy"), mode="w+",
                                                       dtype=np.float16, shape=(len(sub),) + tuple(tok.shape[1:]))

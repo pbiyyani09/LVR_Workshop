@@ -1,0 +1,285 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[T1]{fontenc}  % Times (ptm) needs T1 encoding, incl. under XeTeX
+
+%%%%%%%%% PAPER TYPE  - PLEASE UPDATE FOR FINAL VERSION
+\usepackage[review,algorithms]{wacv}      % To produce the REVIEW version for the algorithms track
+% \usepackage[review,applications]{wacv}      % To produce the REVIEW version for the applications track
+% \usepackage[review,datasets]{wacv}      % To produce the REVIEW version for the datasets track
+% \usepackage{wacv}              % To produce the CAMERA-READY version
+%\usepackage[pagenumbers]{wacv} % To force page numbers, e.g. for an arXiv version
+
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{pifont}
+\usepackage{adjustbox}
+\usepackage{placeins}
+\usepackage{float}
+\usepackage{dblfloatfix}
+\graphicspath{{figs/}}
+
+% --- inline annotations
+\newcommand{\red}[1]{{\color{red}#1}}
+\newcommand{\todo}[1]{{\color{red}#1}}
+\newcommand{\TODO}[1]{\textbf{\color{red}[TODO: #1]}}
+
+% --- paper-specific macros (the model name is defined once here)
+\newcommand{\method}{SlotDx}
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
+\newcommand{\CU}{\mathrm{CU}}
+\newcommand{\UG}{\mathrm{UG}}
+\newcommand{\FRD}{\mathrm{FRD}}
+
+\definecolor{wacvblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=wacvblue]{hyperref}
+\usepackage[capitalize,nameinlink]{cleveref}
+
+%%%%%%%%% PAPER ID  - PLEASE UPDATE
+\def\wacvPaperID{*****} % *** Enter the WACV Paper ID here
+\def\confName{WACV}
+\def\confYear{2027}
+
+%%%%%%%%% TITLE
+\title{Causal Use Is Not Utility: A Controlled Study of Iterative\\
+Latent Slot Reasoning in Medical and Fine-Grained Image Classification}
+
+%%%%%%%%% AUTHORS - hidden in the review version
+\author{Anonymous Authors}
+
+% main-paper float placement: allow more and larger floats per page
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.08}
+\renewcommand{\dbltopfraction}{0.9}\renewcommand{\floatpagefraction}{0.8}\renewcommand{\dblfloatpagefraction}{0.8}
+\setcounter{topnumber}{3}\setcounter{bottomnumber}{2}\setcounter{totalnumber}{5}\setcounter{dbltopnumber}{3}
+\begin{document}
+\maketitle
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{abstract}
+Iterative vision models refine a latent state over several steps, and their benefit is usually inferred from accuracy. Recent work on latent visual reasoning in large vision--language models finds that such latents are often \emph{not used}. We ask the complementary question for compact image classifiers: when an iterated state \emph{is} used, does iterating it help? We separate the two with a Use--Utility framework: \emph{Causal Use} measures, by interchange interventions against norm-matched nulls, how strongly later computation reads the state, and \emph{Utility Gain} measures what iteration adds over a matched single-step model. We apply it to \method, an iterative concept-slot classifier on frozen DINOv2 tokens, and to ten controls including parameter-, FLOP- and dual-matched heads, Slot Attention and a recurrent glimpse model, on HAM10000, APTOS-2019 with external Messidor-2 and IDRiD tests, and the non-medical CUB-200 (five seeds, 25+ configurations). The state is always used: swapping in a different-class state moves predictions to the donor class $0.51$--$0.85$ above chance on the in-domain sets, and slots are class-conditionally necessary on HAM10000, Messidor-2 and IDRiD. Yet iteration pays off only on fine-grained birds under augmented training ($+0.72$ points over the single-step model), and is neutral or harmful elsewhere. Per-step interventions explain why: the first read decides $68$--$99\%$ of predictions, later reads are near copies, and new zoomed evidence helps a single read as much as an iterated one. Pre-registered training fixes do not change this. Causal use and utility must therefore be measured separately.
+\end{abstract}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction}
+Iterative inference is an attractive inductive bias for image classification: a model forms an initial view, revisits evidence, and revises a latent state before deciding, much as a dermatologist or retinal grader does. Slot Attention~\cite{locatello2020object}, recurrent glimpse models~\cite{mnih2014recurrent}, the Perceiver~\cite{jaegle2021perceiver} and recent latent visual reasoning~\cite{li2026latent,sun2026latent} all maintain such a state. Whether the state does useful work is usually inferred from accuracy, but accuracy cannot tell apart a state that later computation genuinely relies on, a state that is read but adds nothing beyond its first value, and extra depth that happens to help optimisation.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig_use_utility.pdf}
+  \caption{The Use--Utility plane. Each point is one configuration (\method{} with $T\in\{2,3,4,6\}$, untied steps, training fixes, zoomed evidence, diversity and augmentation variants) against its matched single-step model; UG in points of the primary metric with 95\% intervals. Every configuration is causally used; only CUB-200 with augmented training gains from iteration.}
+  \label{fig:use-utility}
+\end{figure}
+
+Latent reasoning in large vision--language models has recently been examined causally, and the answer has been largely negative: replacing latent tokens with dummy tokens barely changes answers~\cite{viveiros2026holding}, latents are weakly connected to inputs and answers~\cite{li2026imagination,guo2026beyond}, and the latent becomes necessary only when the architecture forces it~\cite{park2026reason}. These studies ask whether the latent is \emph{used}. We find that in compact iterative classifiers it is used, and strongly, so the question that matters is different: \emph{does iterating a used state help?}
+
+We make this question measurable. Our \textbf{Use--Utility framework} (\cref{sec:framework}) defines Causal Use as normalised interchange-intervention accuracy~\cite{geiger2021causal} of a donor-state swap relative to a norm-matched Gaussian null, Utility Gain as the paired difference between an iterated model and a single-step model trained identically, and First-Read Dominance as the share of decisions fixed by the first image read. Probes~\cite{alain2016understanding} with untrained-network controls~\cite{hewitt2019control} and FDR-controlled slot ablations~\cite{benjamini1995controlling} complete the battery, with four hypotheses whose support rules were fixed in advance.
+
+As a testbed we build \method, an iterative concept-slot classifier whose fixed-identity slot state can be probed, swapped and ablated at every step. We evaluate it against ten heads, including parameter-, FLOP- and dual-matched non-iterative heads, an attentive probe~\cite{psomas2026attention}, Slot Attention and a recurrent glimpse model, on two medical tasks with two external test sets and on CUB-200~\cite{wah2011cub} as a non-medical positive control, all on frozen DINOv2-S tokens~\cite{oquab2023dinov2} with five seeds.
+
+Our findings are consistent across 25+ configurations (\cref{fig:use-utility}). \textbf{(i)}~Causal use is universal: every iterative head reads its state, and slots are class-conditionally necessary wherever the test set has enough images per class. \textbf{(ii)}~Utility is the exception: three steps beat one only on fine-grained birds trained with flip augmentation, and are neutral or harmful on dermoscopy and fundus grading. \textbf{(iii)}~The mechanism is first-read dominance: the first read fixes $68$--$99\%$ of predictions, later glimpses are near copies of the first, and the late state changes in directions the readout ignores. \textbf{(iv)}~Utility comes from evidence, not iteration: zoomed high-resolution evidence helps, but a single read of all evidence matches or beats reading it sequentially. \textbf{(v)}~Pre-registered training fixes that force re-reading change the dynamics but not the utility.
+
+\textbf{Contributions.} (1)~A Use--Utility framework with metrics and pre-declared support rules that separate causal use from utility in iterative vision models. (2)~\method, an interpretable iterative slot classifier designed for interventions. (3)~A controlled study across three datasets, two external test sets, eleven heads and 25+ configurations, including a positive control, a mechanism analysis, an evidence-versus-iteration test and pre-registered negative results. All code and results will be released.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Related Work}
+\textbf{Faithfulness of latent reasoning.}
+Interventional tests have shown that continuous chain-of-thought tokens can be insensitive to steering~\cite{zhang2025latenttokens}, that latent steps form a staged causal structure~\cite{li2026dynamics}, and that decodable patterns also appear in controls without the latent~\cite{aswal2026observable}. For latent visual reasoning, accuracy is often unchanged when latents are replaced~\cite{viveiros2026holding}, causal mediation finds input--latent and latent--answer disconnects~\cite{li2026imagination}, and gains can come from format rather than latent content~\cite{guo2026beyond}; CVRR makes the latent necessary by routing all image information through it~\cite{park2026reason}. We study the regime these works do not reach: the latent \emph{is} used, and we ask whether using it iteratively pays.
+
+\textbf{Measuring use.}
+We build on interchange interventions and causal abstraction~\cite{geiger2021causal}, the insight that decodability does not imply use~\cite{elazar2021amnesic,huang2025causality}, probe controls~\cite{hewitt2019control,alain2016understanding}, usable information~\cite{xu2020theory}, and randomisation-style sanity checks~\cite{adebayo2018sanity,jain2019attention,lanham2023measuring}. Our contribution is to pair such use measures with a matched-compute utility measure on the same models.
+
+\textbf{Iterative and glimpse models.}
+Slot Attention~\cite{locatello2020object,biza2023invariant,zhao2025slot,jiang2024slot} and the Perceiver~\cite{jaegle2021perceiver} iterate cross-attention over a fixed input; recurrent attention models~\cite{mnih2014recurrent,kahou2017ratm,haque2016recurrent,baradel2018glimpse} and coarse-to-fine zoom models~\cite{fu2017look,huang2022glance,wang2017zoom} read new evidence at each step, and adaptive computation~\cite{graves2016adaptive} spends extra steps only where needed. Recurrence does not reliably beat depth at matched FLOPs~\cite{gruszczynski2026crossroads}. Slot classifiers have been applied to medical images~\cite{li2021scouter}, and prototype models make reasoning inspectable~\cite{donnelly2022deformable,xue2022protopformer,wang2023learning}; we instead test whether an iterated slot state is used and useful.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{The Use--Utility Framework}
+\label{sec:framework}
+Consider a head that maps frozen image tokens $\mathbf{X}$ to a state $\mathbf{S}_t$ after each of $T$ steps and to logits $f(\mathbf{S}_T)$. Let $\mathbf{S}_t(\mathbf{x}' \!\to\! \mathbf{x})$ denote running image $\mathbf{x}$ with its state after step $t^\star$ replaced by that of a donor $\mathbf{x}'$ and the remaining steps reading $\mathbf{x}$.
+
+\textbf{Causal Use.} With $A_{\text{swap}}$ the rate at which a different-class donor state moves the prediction to the donor's class, and $A_{\text{null}}$ the same rate for a Gaussian state matched to the recipient's norm, $\CU = (A_{\text{swap}} - A_{\text{null}})/(1 - A_{\text{null}})$. This is an interchange-intervention accuracy~\cite{geiger2021causal} normalised against a null that perturbs the state equally hard without carrying class content. We also report the raw donor adoption above chance, same-class and mean-state nulls, and the converse \emph{image swap} that keeps the state and replaces the tokens read after $t^\star$.
+
+\textbf{Utility Gain.} $\UG$ is the difference in the primary metric between the $T$-step head and a single-step head with identical architecture, data, selection budget and training recipe, averaged over seeds, with a seed-pooled paired bootstrap interval over test resamples.
+
+\textbf{First-Read Dominance.} For each step $t$ we feed a different-class image only to step $t$ and record the share of changed predictions $c_t$; $\FRD = c_1/\sum_t c_t$. High $\FRD$ means later reads rarely matter.
+
+\textbf{Sufficiency and necessity.} A linear probe on $\mathbf{S}_t$ (L2 logistic regression, penalty selected on validation) measures decodable information, against an untrained copy of the network, a shuffled-label null and a probe on the frozen backbone tokens. Necessity replaces one slot by its training mean and records the change in per-class recall, giving a $K \times C$ matrix tested with bootstrap intervals and Benjamini--Hochberg control at $q{=}0.05$.
+
+\textbf{Pre-declared hypotheses.} \emph{H1 (utility):} the $T{=}3$ head beats both its $T{=}1$ version and a compute-matched head, with intervals excluding zero. \emph{H2 (sufficiency):} the probe at the last step exceeds the first with an interval excluding zero. \emph{H3 (use):} a different-class swap changes predictions far more than the nulls and moves them to the donor class above chance. \emph{H4 (necessity):} many slot--class cells survive FDR correction. H1 and H2 measure utility; H3 and H4 measure use.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{\method: An Intervention-Ready Slot Classifier}
+\label{sec:method}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{arch.png}
+  \caption{\method{} and the interventions used by the Use--Utility framework (probe, state swap, slot ablation). Image swaps and per-step reads (\cref{sec:framework}) use the same hooks. CUB-200 uses the HAM10000 settings (224\,px, 257 tokens).}
+  \label{fig:arch}
+\end{figure*}
+A frozen DINOv2-S~\cite{oquab2023dinov2} maps an image to $N$ tokens $\mathbf{X} \in \mathbb{R}^{N\times 384}$ (CLS and patches), linearly projected to $\mathbf{X}' \in \mathbb{R}^{N\times D}$. \method{} keeps $K$ slots $\mathbf{S}_t \in \mathbb{R}^{K\times D}$ initialised from a learned $\mathbf{S}_0$, so slot identities are fixed across images and per-slot interventions are well defined (\cref{fig:arch}). Each weight-tied step applies three operations.
+\emph{Competitive read:} $\mathbf{A} = \operatorname{softmax}_K\big(q(\mathbf{S})k(\mathbf{X}')^\top/\sqrt{D}\big)$, $\mathbf{U} = \bar{\mathbf{A}}v(\mathbf{X}')$ with $\bar{\mathbf{A}}$ normalised over tokens, then $\mathbf{S}^a = \mathbf{S} + \mathrm{GRU}(\mathbf{U}, \mathbf{S})$ and a residual MLP.
+\emph{Concept graph:} slot-to-slot multi-head attention with a learned pairwise bias $\mathbf{B}\in\mathbb{R}^{K\times K}$ added to the logits, followed by a residual MLP, gives $\mathbf{S}^b$.
+\emph{Glimpse re-query:} token-normalised attention $\mathbf{G} = \operatorname{softmax}_N\big(q(\mathbf{S}^b)k(\mathbf{X}')^\top/\sqrt{D}\big)$ reads the image again and updates the state with a residual and an MLP.
+A linear readout maps the flattened $\mathbf{S}_T$ to logits. Training uses class-weighted cross-entropy on the final step only, plus an optional slot-diversity penalty on the time-averaged glimpse maps ($\lambda_{\text{div}}$, selected on validation), so intermediate states are unconstrained. Defaults are $K{=}8$, $T{=}3$, $D{=}256$ (2.8\,M parameters, 584\,MFLOPs at 257 tokens).
+
+\textbf{Controls.} B4 is \method{} with $T{=}1$ and B3 unties the step weights. Non-iterative heads: mean pooling (B0), single-query attention pooling (B1), an eight-query attentive probe (AP)~\cite{psomas2026attention}, and heads matched to \method{} in parameters (B2), FLOPs (B2F, a token transformer) and both (B2D), each within 3\%. Iterative baselines: Slot Attention (SA)~\cite{locatello2020object} with the same $K,T,D$ and a permutation-invariant readout, and a FLOP-matched recurrent soft-glimpse model (RG) with a single latent vector.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Experiments}
+\label{sec:setup}
+\textbf{Data.} HAM10000~\cite{tschandl2018ham10000} (7 classes) with a lesion-grouped stratified 70/10/20 split (6{,}958/1{,}029/2{,}028); macro-AUC is primary. APTOS-2019~\cite{aptos2019blindnessdetection} (5 ordinal grades) at 336\,px (577 tokens) with the 2{,}930/366/366 split of the labelled set distributed as a public Kaggle mirror; QWK is primary. The APTOS-trained heads are also tested without retraining on Messidor-2~\cite{decenciere2014messidor} with adjudicated grades~\cite{krause2018grader} (1{,}744 gradable images) and on IDRiD~\cite{porwal2018idrid} (455). CUB-200-2011~\cite{wah2011cub} (200 bird species; official split, 10\% of train for validation; top-1 accuracy) is a non-medical, part-based task where iterative refinement is plausible.
+
+\textbf{Protocol.} Backbone tokens are cached once (train: four flip views, one sampled per epoch). Every head selects its learning rate from $\{10^{-4}, 3{\cdot}10^{-4}, 10^{-3}\}$ on validation with seed 0 (iterative heads also $\lambda_{\text{div}}\in\{0, 0.01, 0.1\}$), then trains five seeds for 40 epochs with AdamW and early selection on validation. The test set is never used for selection. Differences use a seed-pooled paired bootstrap (1{,}000 test resamples).
+
+%--------------------------------------------------------------------------------
+\input{tables/verdicts.tex}
+\input{tables/main_results.tex}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_state_swap.pdf}
+  \caption{State swap (H3), five seeds. (a)~Prediction-change rate by swap source; black ticks mark adoption of the donor's class. (b)~Donor adoption above chance at $t^\star{=}1$ for four iterative heads. (c)~State swap versus image swap: after the first step the carried state, not the image, determines the prediction.}
+  \label{fig:swap}
+\end{figure*}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_mechanism.pdf}
+  \caption{First-read dominance. Share of predictions that change when only one step reads a different-class image (five seeds). For \method{}, B3 and RG the first read decides; Slot Attention, which overwrites its state, is dominated by its last read.}
+  \label{fig:mechanism}
+\end{figure*}
+
+\input{tables/h1.tex}
+\subsection{Utility: iteration rarely helps}
+\label{sec:utility}
+\Cref{tab:main} reports all heads and \cref{tab:verdicts} the hypothesis verdicts. On HAM10000, \method{} ($0.953\pm0.002$) beats every compute-matched non-iterative head (B2F $+0.012$, B2D $+0.007$, AP $+0.006$; all intervals exclude zero), but ties its own single-step version B4 ($-0.000$ [$-0.004$, $+0.004$]). The gain therefore comes from the slot head, not from iterating it, and H1 fails. On APTOS-2019 no difference to any control is resolvable and the single-step B4 is nominally best ($0.912$ vs.\ $0.900$). \Cref{tab:h1} gives every comparison with intervals. The external tests agree: on Messidor-2 \method{} beats B2D ($+0.027$ [$+0.006$, $+0.049$]) but not B4, and on IDRiD no difference is resolvable. Training with more steps does not help either: on HAM10000 $T{=}4$ and $T{=}6$ are significantly \emph{worse} than $T{=}1$, and on APTOS-2019 so are $T{=}2,4,6$ (\cref{tab:s-uu}).
+
+\textbf{Positive control.} On CUB-200, iteration does help: \method{} beats B4 by $+0.72$ [$+0.38$, $+1.05$] points and every matched head (B2D $+1.05$, B2F $+2.29$, AP $+2.56$), and ties the other iterative head RG. A factorial test (\cref{tab:training}) shows that the gain requires augmented training: with four flip views it holds with and without the diversity loss ($+0.72$, $+0.83$), but it disappears with a single view ($+0.33$, n.s.) and reverses without either ($-0.43$). Fine-grained, part-based recognition is thus a setting where iteration can pay, and the framework detects it.
+
+\textbf{Sufficiency.} The probe on the state is flat across steps (HAM10000 $0.953{\to}0.952{\to}0.951$; APTOS-2019 $0.937{\to}0.940{\to}0.940$; CUB-200 accuracy $86.3{\to}86.5{\to}86.4\%$), so H2 fails everywhere (\cref{fig:probes}, \cref{tab:s-probes}). Already after step one the state matches the trained readout, and on HAM10000 it exceeds the frozen-backbone probe ($0.934$).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_probes.pdf}
+  \caption{Sufficiency and depth. (a,\,b) Probe macro-AUC on the \method{} state after each step (five seeds), with an untrained-network control and the frozen-backbone probe; the state is informative from step one and does not accumulate information. (c,\,d) Test primary metric of heads trained with $T\in\{1,2,3,4,6\}$ against the FLOP- and dual-matched controls: more steps never help.}
+  \label{fig:probes}
+\end{figure*}
+
+\subsection{Use: the state is always read}
+\label{sec:use}
+
+A different-class donor state swapped in after step one changes the prediction in $84\%$ (HAM10000), $93\%$ (APTOS-2019) and $99.8\%$ (CUB-200) of cases and moves it to the donor class $0.53\pm0.01$, $0.51\pm0.01$ and $0.85\pm0.004$ above chance, while the norm-matched Gaussian state does not ($+0.00$, $-0.10$, $-0.00$; \cref{fig:swap}). The effect transfers to unseen data: $+0.16$ on Messidor-2 and $+0.31$ on IDRiD against Gaussian nulls of $+0.03$ and $-0.05$ (\cref{tab:external}). H3 holds everywhere (\cref{fig:qual} shows examples). The causal signal is shared by B3 and RG, so it is a property of carrying a state forward rather than of \method's specific step; Slot Attention, which recomputes its slots from the image at every step, largely ignores a swapped state.
+
+\input{tables/external.tex}
+Slots are also individually necessary. On HAM10000 $25.6\pm5.5$ of 56 slot--class cells survive FDR control, on Messidor-2 $11.0\pm5.4$ of 40 and on IDRiD $7.0\pm4.2$ of 40. H4 fails where the test set is small per class: $1.0$ of 40 on the 366-image APTOS-2019 test set ($4.0\pm3.2$ with five-fold cross-validation) and $0.4$ of 1{,}600 on CUB-200 ($\approx$29 test images per class). With a used and necessary state on every medical test set with enough power, \cref{fig:use-utility} places all configurations at high Causal Use ($\CU = 0.51$--$0.87$) and, with one exception, zero or negative Utility Gain.
+
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_qual_swap.png}
+  \caption{State swaps on HAM10000 (left) and CUB-200 (right) at $t^\star{=}1$. Columns: donor under its own state; recipient; recipient continuing with the donor's state; recipient continuing with a norm-matched Gaussian state. Glimpses are coloured by the slot with the largest mass. The donor state moves the recipient's prediction to the donor's class (red labels) while the glimpses stay on the recipient's lesion or bird; the Gaussian state does not reproduce this.}
+  \label{fig:qual}
+\end{figure*}
+
+\subsection{Why: the first read decides}
+\label{sec:mechanism}
+
+Feeding a different-class image to a single step (\cref{fig:mechanism}, \cref{tab:s-mech}) changes \method's prediction in $79\%$ / $6\%$ / $2\%$ of cases for steps 1/2/3 on HAM10000, $68/13/8\%$ on APTOS-2019 and $99.6/4.1/1.9\%$ on CUB-200 ($\FRD = 0.91$, $0.76$, $0.94$). The readout of the step-one state already agrees with the final prediction for $94\%$, $92\%$ and $95\%$ of images, and the glimpse maps barely move after the first step (HAM10000: $1{-}\cos = 0.06$, then $0.01$). The state still changes in norm after step one, but in directions the readout does not use. Iteration therefore has little to work with: the first read extracts what the frozen tokens offer, and later reads of the same tokens are near copies. On CUB-200 the small gain comes from refining the $\approx$5\% of decisions that change after step one, not from re-reading the image; the step-one state of the three-step model is also more decodable than that of B4 ($86.3\%$ vs.\ $85.8\%$ probe accuracy), suggesting that part of the gain arises in training rather than at inference.
+
+\input{tables/zoom.tex}
+\textbf{Evidence versus iteration.} If later reads add nothing because they see nothing new, giving them new evidence should help. We cache four $2\times$-zoomed quadrants per image and let steps two and three read them (\cref{tab:zoom}). The zoomed evidence is informative, improving a single read by $+0.007$ on HAM10000 and $+2.0$ points on CUB-200, and the iterated model uses it ($+0.008$ and $+0.95$). But a single read of all evidence matches the sequential schedule on HAM10000 and beats it on CUB-200 ($-1.47$ points). On APTOS-2019 the zoomed tokens do not help any head. Utility in these settings comes from the evidence, not from iterating over it.
+
+\input{tables/training.tex}
+\input{tables/checks.tex}
+\subsection{Can training make iteration useful?}
+\label{sec:fixes}
+We pre-registered two interventions that force later steps to re-read the image, selected strengths on validation, and required the three-step model to beat a single-step model trained with the same intervention (\cref{tab:training}). Dropout on the carried state and per-step token dropout do not help on HAM10000 and are significantly worse on APTOS-2019 ($-0.022$, $-0.019$). On APTOS-2019 token dropout doubles the influence of step two ($13\%{\to}26\%$), but these extra reads do not move predictions toward the correct class. Per-step supervision with balanced softmax, EMA and test-time augmentation trades accuracy for balanced accuracy on HAM10000 ($+1.2$ / $-1.2$ points versus a single-step head with the same recipe) without changing the primary metric. The one training change with a resolvable gain is fine-tuning the last two backbone blocks: on HAM10000 the unfrozen \method{} beats the unfrozen B4 by $+0.004$ [$+0.001$, $+0.009$] (three seeds), and on APTOS-2019 it does not.
+
+\textbf{Robustness checks} (\cref{tab:checks}). Removing the border tokens at test time leaves HAM10000 and CUB-200 unchanged and costs the APTOS-2019 heads $0.007$--$0.04$ QWK (\method{} $0.014$), so the iterative head does not rely on border content more than the controls. After a donor swap, glimpse mass inside the official HAM10000 lesion masks~\cite{tschandl2020human} stays at the no-swap level, while a Gaussian state disperses it ($+0.11\pm0.06$ relative to Gaussian).
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Discussion and Limitations}
+\textbf{Use is not utility.} In every configuration we tested, the iterated state was causally read and, given enough test data, slot-specific, which is the property that latent reasoning in large models often lacks~\cite{viveiros2026holding,park2026reason}. That property did not translate into a benefit from iteration except in one fine-grained setting. A model can depend on its latent state without its later steps contributing anything, so evidence of use should not be taken as evidence that iteration helps, nor should an accuracy gain over a weaker non-iterative head (as on HAM10000) be credited to iteration without a matched single-step control.
+
+\textbf{When iteration helps.} The positive case combines part-based classes, where comparing evidence across slots can refine a decision, with augmentation that keeps the extra steps from overfitting. First-read dominance and the zoom result suggest a recipe for future iterative designs: later steps need access to information the first read could not extract, and that access should beat a one-shot read of the same information.
+
+\textbf{A checklist for claiming iterative reasoning.} Our results suggest five tests before attributing a gain to iteration: (1)~compare with the \emph{same} head at $T{=}1$, trained identically, not only with weaker non-iterative heads; (2)~measure causal use with donor swaps against a norm-matched null; (3)~measure first-read dominance to see whether later steps matter at all; (4)~separate new evidence from iteration by giving a single-step head the same evidence; and (5)~report probe curves against an untrained-network control. In our study, a test passed by (1)--(2) alone (HAM10000 against B2F) would have been misattributed to iteration.
+
+\textbf{Limitations.} All heads use a frozen DINOv2-S backbone, and the unfrozen control fine-tunes only two blocks; other backbones may behave differently. APTOS-2019 and CUB-200 have few test images per class, which limits H4 power; we added cross-validation and external sets for diabetic retinopathy. The CUB-200 gain is modest ($<$1 point) and depends on augmentation. Slot indices are not aligned across seeds and slots overlap strongly on HAM10000 (\cref{tab:checks}), so we make no claim that slots correspond to clinical findings. Our zoom experiments use a single training view.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Conclusion}
+We introduced a Use--Utility framework and applied it to an intervention-ready slot classifier and ten controls on three datasets and two external test sets. The latent state of iterative heads is consistently and causally used, yet iterating it rarely helps: the first read decides, later reads repeat it, and new evidence helps a single read as much as an iterated one. Iterative visual reasoning should therefore be evaluated with both a causal-use test and a matched single-step utility test.
+
+\FloatBarrier
+{
+    \small
+    \bibliographystyle{ieeenat_fullname}
+    \bibliography{main}
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SUPPLEMENTARY MATERIAL
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\clearpage
+\setcounter{section}{0}
+\setcounter{table}{0}
+\setcounter{figure}{0}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\theHsection}{S\arabic{section}}
+\renewcommand{\theHtable}{S\arabic{table}}
+\renewcommand{\theHfigure}{S\arabic{figure}}
+% denser float placement for the supplement (tables and figures only)
+\renewcommand{\topfraction}{0.95}\renewcommand{\bottomfraction}{0.9}\renewcommand{\textfraction}{0.02}
+\renewcommand{\dbltopfraction}{0.95}\renewcommand{\floatpagefraction}{0.85}\renewcommand{\dblfloatpagefraction}{0.85}
+\setcounter{topnumber}{4}\setcounter{bottomnumber}{3}\setcounter{totalnumber}{6}\setcounter{dbltopnumber}{3}
+\twocolumn[\begin{center}{\Large\textbf{Supplementary Material}}\end{center}\vspace{1em}]
+
+\section{Implementation and Reproducibility}
+All heads train on cached DINOv2-S/14 tokens (\texttt{vit\_small\_patch14\_dinov2.lvd142m}, final layer norm applied). Images are resized on the short side and centre-cropped; fundus images are first cropped to the retina. Training uses AdamW (weight decay 0.05), batch 64, 40 epochs with a two-epoch warm-up and cosine decay, gradient clipping at 1 and bf16; the checkpoint with the best validation primary metric is evaluated. Matched heads are sized automatically against \method{} for each token count (B2: attention pooling with a two-layer MLP; B2F: one- or two-layer token transformer; B2D: token transformer plus a post-pool MLP; RG: latent width chosen for FLOP parity). Probes are L2 logistic regressions solved with L-BFGS on standardised features, with the penalty selected on validation. State swaps average three random donor sets; slot ablations use 1{,}000 bootstrap resamples. The released code regenerates every table and figure of this paper from the trained runs.
+
+\section{Full Results}
+\Cref{tab:s-full-ham,tab:s-full-aptos,tab:s-full-cub} list every metric for every head on the three datasets; the paired-bootstrap differences against every control are in \cref{tab:h1} of the main paper. \Cref{tab:s-eff} reports head size, FLOPs and latency.
+\input{tables/s_full.tex}
+\input{tables/s_eff.tex}
+
+\section{Use--Utility, Mechanism and Probes}
+\Cref{tab:s-uu} lists Causal Use and Utility Gain for every configuration in \cref{fig:use-utility}. \Cref{tab:s-mech} reports the per-step dynamics behind \cref{fig:mechanism} for all iterative heads, and \cref{tab:s-probes} the probe results behind \cref{fig:probes}, including the untrained-network control.
+\input{tables/s_use_utility.tex}
+\input{tables/s_mechanism.tex}
+\input{tables/s_probes.tex}
+
+\section{Ablations}
+\Cref{tab:s-ablations} varies the components of the step block, the number of slots and steps, and the diversity loss. No component changes the primary metric beyond seed noise, and swap adoption stays between $0.45$ and $0.53$.
+\input{tables/s_ablations.tex}
+
+\section{Failure Cases}
+\label{sec:s-h4}
+\Cref{fig:s-fail} shows the most confident errors of \method{} on the two medical datasets with the same layout as the trajectory figures. Errors concentrate on visually similar classes and adjacent grades: over all test errors of the five seeds, melanoma--nevus confusions make up $39\%$ of HAM10000 errors (benign keratosis versus melanoma or nevus another $23\%$), and $80\%$ of APTOS-2019 errors are off by one grade. Robustness checks (slot health, shortcuts, lesion masks, clinical operating points) are in \cref{tab:checks} of the main paper.
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_failures.png}
+  \caption{Most confident errors on HAM10000 (left) and APTOS-2019 (right): input, glimpse maps with per-step probe predictions, and the model output.}
+  \label{fig:s-fail}
+\end{figure*}
+
+\section{Qualitative Examples}
+In each panel every glimpse pixel is coloured by the slot with the largest glimpse mass, with opacity proportional to that mass. Per-step labels are linear-probe predictions on the state after that step (green correct, red wrong). Trajectory examples are drawn at random among test images whose probe prediction changes between step one and step three; swap pairs are drawn at random among correctly classified images. \Cref{fig:s-ham-traj,fig:s-aptos-traj} show trajectories, \cref{fig:s-aptos-swap} an APTOS-2019 state swap and \cref{fig:s-slots} where each slot looks.
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.48\textwidth]{qual_ham_traj.png}\hfill
+  \includegraphics[width=0.48\textwidth]{qual_aptos_traj.png}
+  \caption{Glimpse maps and probe predictions across steps on HAM10000 (left) and APTOS-2019 (right).}
+  \label{fig:s-ham-traj}\label{fig:s-aptos-traj}
+\end{figure*}
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.46\textwidth]{qual_aptos_swap.png}\hfill
+  \includegraphics[width=0.52\textwidth]{qual_ham_slots.png}
+  \caption{Left: APTOS-2019 state swap at $t^\star{=}1$ (donor, recipient, recipient with the donor state, recipient with a norm-matched Gaussian state). Right: where each slot looks on HAM10000 for one correctly classified image per class (time-averaged glimpse; number = effective attended patches out of 256).}
+  \label{fig:s-aptos-swap}\label{fig:s-slots}
+\end{figure*}
+
+\end{document}

@@ -9,12 +9,14 @@ import os
 from .models import build, n_params, head_flops
 from .data import DATASETS
 
-TOKENS = {"ham": 257, "aptos": 577}
+TOKENS = {"ham": 257, "aptos": 577, "cub": 257}
 
 
 def main(out="configs/matched.json", K=8, T=3, D=256):
-    res = {}
+    res = json.load(open(out)) if os.path.exists(out) else {}
     for ds, N in TOKENS.items():
+        if ds in res:
+            continue
         C = len(DATASETS[ds]["classes"])
         ref = build("slotdx", C, K=K, T=T, D=D)
         P, F = n_params(ref), head_flops(ref, N)

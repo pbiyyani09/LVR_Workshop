@@ -21,7 +21,9 @@ def compute(probs, y, dataset):
 
 
 def primary(probs, y, dataset):
-    if dataset == "aptos":
+    if dataset == "cub":
+        return accuracy_score(y, probs.argmax(1))
+    if dataset in ("aptos", "messidor", "idrid"):
         return cohen_kappa_score(y, probs.argmax(1), weights="quadratic")
     return roc_auc_score(y, probs, multi_class="ovr", average="macro", labels=list(range(probs.shape[1])))
 
@@ -33,7 +35,7 @@ def paired_bootstrap(pa, pb, y, dataset, n=1000, seed=0):
     ds = []
     for _ in range(n):
         i = rng.integers(0, len(y), len(y))
-        if len(np.unique(y[i])) < pa.shape[1]:
+        if dataset not in ("cub",) and len(np.unique(y[i])) < pa.shape[1]:
             continue
         ds.append(primary(pa[i], y[i], dataset) - primary(pb[i], y[i], dataset))
     lo, hi = np.percentile(ds, [2.5, 97.5])

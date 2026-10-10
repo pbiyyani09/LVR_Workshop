@@ -1,0 +1,26 @@
+\begin{table*}[!tb]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\columnwidth}\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{HAM10000} & \multicolumn{2}{c}{APTOS-2019} \\
+Variant & AUC (seeds) & Adopt. & QWK (seeds) & Adopt. \\
+\midrule
+Full step block & 0.953 (5) & 0.52 & 0.900 (5) & 0.49 \\
+No concept graph & 0.951 (5) & 0.51 & 0.888 (5) & 0.47 \\
+No glimpse re-query & 0.950 (5) & 0.52 & 0.896 (5) & 0.49 \\
+No competitive norm. & 0.948 (5) & 0.52 & 0.896 (5) & 0.50 \\
+No graph, no glimpse & 0.956 (5) & 0.53 & 0.893 (5) & 0.46 \\
+Order read$\to$glimpse$\to$graph & 0.949 (3) & 0.53 & 0.896 (3) & 0.52 \\
+$K{=}4$ & 0.948 (3) & 0.51 & 0.891 (3) & 0.51 \\
+$K{=}12$ & 0.944 (3) & 0.51 & 0.891 (3) & 0.47 \\
+$T{=}2$ & 0.953 (3) & 0.50 & 0.884 (3) & 0.34 \\
+$T{=}4$ & 0.950 (3) & 0.52 & 0.882 (3) & 0.46 \\
+$T{=}6$ & 0.950 (3) & 0.51 & 0.888 (3) & 0.50 \\
+No diversity loss & 0.953 (5) & 0.52 & 0.894 (3) & 0.50 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{Component and architectural ablations (primary metric, number of seeds in brackets; swap adoption above chance at the last $t^\star$, seed 0). Seed standard deviation of the full model is $\approx$0.002 (HAM10000) and $\approx$0.012 (APTOS-2019).}
+\label{tab:s-ablations}
+\end{table*}

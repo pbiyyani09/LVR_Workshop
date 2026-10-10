@@ -28,9 +28,12 @@ class TokenProj(nn.Module):
 class StepBlock(nn.Module):
     """read (slot-competitive) -> concept graph (slot-slot attn + learned bias) -> glimpse (token-normalised)."""
 
-    def __init__(self, K, D, heads=4, use_graph=True, use_glimpse=True, competitive=True, order="rgg"):
+    def __init__(self, K, D, heads=4, use_graph=True, use_glimpse=True, competitive=True, order="rgg",
+                 gru_residual=True, dropout=0.0):
         super().__init__()
         self.K, self.D, self.h = K, D, heads
+        self.gru_residual = gru_residual
+        self.drop = nn.Dropout(dropout)
         self.use_graph, self.use_glimpse, self.competitive, self.order = use_graph, use_glimpse, competitive, order
         # read
         self.r_ln, self.r_q, self.r_k, self.r_v = nn.LayerNorm(D), nn.Linear(D, D, bias=False), nn.Linear(D, D, bias=False), nn.Linear(D, D, bias=False)
@@ -53,20 +56,21 @@ class StepBlock(nn.Module):
         Abar = A / (A.sum(-1, keepdim=True) + 1e-8)
         U = Abar @ self.r_v(X)
         B, K, D = S.shape
-        S = S + self.gru(U.reshape(-1, D), S.reshape(-1, D)).reshape(B, K, D)
-        return S + self.r_mlp(self.r_ln2(S)), A
+        g = self.gru(U.reshape(-1, D), S.reshape(-1, D)).reshape(B, K, D)
+        S = S + g if self.gru_residual else g
+        return S + self.drop(self.r_mlp(self.r_ln2(S))), A
 
     def graph(self, S):
         B, K, D = S.shape
         q, k, v = self.g_qkv(self.g_ln(S)).reshape(B, K, 3, self.h, D // self.h).permute(2, 0, 3, 1, 4)
         o = F.scaled_dot_product_attention(q, k, v, attn_mask=self.B.to(q.dtype))
-        S = S + self.g_o(o.transpose(1, 2).reshape(B, K, D))
-        return S + self.g_mlp(self.g_ln2(S))
+        S = S + self.drop(self.g_o(o.transpose(1, 2).reshape(B, K, D)))
+        return S + self.drop(self.g_mlp(self.g_ln2(S)))
 
     def glimpse(self, S, X):
         G = (self.q_q(self.q_ln(S)) @ self.q_k(X).transpose(1, 2) / math.sqrt(self.D)).softmax(-1)  # [B,K,N]
-        S = S + self.q_o(G @ self.q_v(X))
-        return S + self.q_mlp(self.q_ln2(S)), G
+        S = S + self.drop(self.q_o(G @ self.q_v(X)))
+        return S + self.drop(self.q_mlp(self.q_ln2(S))), G
 
     def forward(self, S, X):
         A = G = None
@@ -86,15 +90,27 @@ class SlotDx(nn.Module):
     iterative = True
 
     def __init__(self, n_cls, din=384, K=8, T=3, D=256, heads=4, tied=True, use_graph=True, use_glimpse=True,
-                 competitive=True, order="rgg"):
+                 competitive=True, order="rgg", readout="linear", readout_hidden=512, gru_residual=True, dropout=0.0,
+                 state_drop=0.0, token_keep=1.0, schedule="same", n_global=None):
         super().__init__()
         self.K, self.T, self.D = K, T, D
+        # token schedule when the input is [global tokens | zoomed-quadrant tokens]:
+        #   same   = every step reads all given tokens; global = every step reads the global tokens only;
+        #   zoom   = step 1 reads the global tokens, later steps read CLS + the zoomed tokens (new evidence per step)
+        self.schedule, self.n_global = schedule, n_global
+        # training-only interventions that force later steps to re-read the image:
+        # state_drop = dropout on the state carried into steps t>0; token_keep = fraction of patch tokens each step sees
+        self.state_drop, self.token_keep = state_drop, token_keep
         self.proj = TokenProj(din, D)
         self.S0 = nn.Parameter(torch.randn(K, D) * D ** -0.5)
-        mk = lambda: StepBlock(K, D, heads, use_graph, use_glimpse, competitive, order)
+        mk = lambda: StepBlock(K, D, heads, use_graph, use_glimpse, competitive, order, gru_residual, dropout)
         self.steps = nn.ModuleList([mk()] if tied else [mk() for _ in range(T)])
         self.out_ln = nn.LayerNorm(D)
-        self.head = nn.Linear(K * D, n_cls)
+        if readout == "mlp":
+            self.head = nn.Sequential(nn.Linear(K * D, readout_hidden), nn.GELU(), nn.Dropout(dropout),
+                                      nn.Linear(readout_hidden, n_cls))
+        else:
+            self.head = nn.Linear(K * D, n_cls)
 
     def project(self, X):
         return self.proj(X)
@@ -102,19 +118,39 @@ class SlotDx(nn.Module):
     def init(self, B):
         return self.S0.unsqueeze(0).expand(B, -1, -1)
 
+    def tokens_for_step(self, Xp, t):
+        if self.schedule == "global" or (self.schedule == "zoom" and t == 0):
+            return Xp[:, :self.n_global]
+        if self.schedule == "zoom":
+            return torch.cat([Xp[:, :1], Xp[:, self.n_global:]], 1)
+        return Xp
+
     def step(self, S, Xp, t):
-        return self.steps[t % len(self.steps)](S, Xp)
+        return self.steps[t % len(self.steps)](S, self.tokens_for_step(Xp, t))
 
     def readout(self, S):
         return self.head(self.out_ln(S).flatten(1))
+
+    def token_subset(self, Xp):
+        """Random subset of patch tokens per sample (CLS always kept)."""
+        B, N, D = Xp.shape
+        n_keep = max(1, int(round((N - 1) * self.token_keep)))
+        idx = torch.rand(B, N - 1, device=Xp.device).argsort(1)[:, :n_keep] + 1
+        idx = torch.cat([torch.zeros(B, 1, dtype=idx.dtype, device=idx.device), idx], 1)
+        return Xp.gather(1, idx[..., None].expand(-1, -1, D))
 
     def forward(self, X, return_all=False):
         Xp = self.project(X)
         S = self.init(len(X))
         states, As, Gs = [], [], []
         for t in range(self.T):
-            S, A, G = self.step(S, Xp, t)
-            states.append(S); As.append(A); Gs.append(G)
+            if self.training and t > 0 and self.state_drop > 0:
+                S = F.dropout(S, self.state_drop)
+            Xt = self.tokens_for_step(Xp, t)
+            Xt = self.token_subset(Xt) if self.training and self.token_keep < 1 else Xt
+            S, A, G = self.steps[t % len(self.steps)](S, Xt)
+            states.append(S); As.append(A)
+            Gs.append(G if (self.token_keep >= 1 and self.schedule == "same") else None)  # diversity only when all steps see the same tokens
         out = self.readout(S)
         if return_all:
             return out, dict(states=states, A=As, G=Gs)
@@ -289,6 +325,38 @@ class TokenTransformer(nn.Module):
 
     def forward(self, X):
         return self.pool(self.enc(self.proj(X)))
+
+
+# ----------------------------------------------------------------------------- unfrozen control
+
+class BackboneTail(nn.Module):
+    """Last DINOv2-S blocks + final norm, initialised from the pretrained backbone; consumes the residual
+    stream cached after `start` blocks, so training it is identical to fine-tuning those blocks."""
+
+    def __init__(self, img_size, start=10):
+        super().__init__()
+        import timm
+        net = timm.create_model("vit_small_patch14_dinov2.lvd142m", pretrained=True, img_size=img_size, num_classes=0)
+        self.blocks, self.norm = net.blocks[start:], net.norm
+
+    def forward(self, x):
+        for b in self.blocks:
+            x = b(x)
+        return self.norm(x)
+
+
+class Unfrozen(nn.Module):
+    def __init__(self, tail, head):
+        super().__init__()
+        self.tail, self.head = tail, head
+        self.iterative = getattr(head, "iterative", False)
+
+    def readout(self, S):
+        return self.head.readout(S)
+
+    def forward(self, X, return_all=False):
+        z = self.tail(X)
+        return self.head(z, return_all=True) if return_all else self.head(z)
 
 
 # ----------------------------------------------------------------------------- registry

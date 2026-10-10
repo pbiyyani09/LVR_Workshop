@@ -219,7 +219,27 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Experiment artifacts
-features/
-runs/
 *.npy
+features_mid/
+features_cv/
+runs_cv/
+
+# --- project ---
+features*/
+runs*/
+logs/
+reference/
+*.zip
+*.tar
+*:Zone.Identifier
+
+# build artifacts
+paper_tex/*.pdf
+paper_tex/*.aux
+paper_tex/*.log
+paper_tex/*.bbl
+paper_tex/*.blg
+!docs/*.zip
+# internal review documents (kept local, not shared)
+docs/WACV2027_results_check_and_revision.pdf
+paper/make_issues.py

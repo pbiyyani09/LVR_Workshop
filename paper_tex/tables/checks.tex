@@ -1,0 +1,18 @@
+\begin{table*}[!tb]
+\centering
+\scriptsize
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{llcc}
+\toprule
+Check & Quantity & HAM10000 & APTOS-2019 \\
+\midrule
+Slot health & glimpse overlap / state cosine / dead slots & 0.91 / 0.83 / 0.0 & 0.15 / 0.65 / 2.4 \\
+Cross-seed slot alignment & Hungarian-matched glimpse correlation & 0.33 & 0.12 \\
+Shortcut (test-time) & \method{} full / no border / border only & 0.953 / 0.953 / 0.843 & 0.900 / 0.886 / 0.854 \\
+Shortcut (probe) & border ring / centre (/ lesion / non-lesion) & 0.903 / 0.936 / 0.943 / 0.910 & 0.934 / 0.927 \\
+Lesion mask & glimpse mass in lesion: donor swap $-$ Gaussian swap & $+0.107\pm0.061$ & -- \\
+Clinical & HAM: mel.\ FNR at EER (\method{}/B2F/B4); APTOS: grade 2--3 acc. & 0.190 / 0.206 / 0.185 & 0.646 / 0.731 / 0.729 \\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\caption{Robustness checks (five seeds). The HAM10000 shortcut check removes or keeps only the outer two-patch ring at test time; heads have no positional encoding, so this is well defined for all of them. Lesion masks are the official HAM10000 segmentations~\cite{tschandl2020human}.}
+\label{tab:checks}
+\end{table*}

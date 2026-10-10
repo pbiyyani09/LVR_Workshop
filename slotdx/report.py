@@ -37,7 +37,7 @@ def seed_pooled_bootstrap(A, B, y, ds, n=1000, seed=0):
     C = pa[0].shape[1]
     for _ in range(n):
         i = rng.integers(0, len(y), len(y))
-        if len(np.unique(y[i])) < C:
+        if ds != "cub" and len(np.unique(y[i])) < C:
             continue
         ds_.append(np.mean([primary(a[i], y[i], ds) - primary(b[i], y[i], ds) for a, b in zip(pa, pb)]))
     lo, hi = np.percentile(ds_, [2.5, 97.5])
