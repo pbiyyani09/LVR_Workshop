@@ -115,3 +115,8 @@ included; the aggregated numbers are in `paper/numbers.json` and `paper/framewor
   year      = {2027}
 }
 ```
+
+## License
+
+The code is released under the [MIT License](LICENSE). The datasets, the dataset images shown in figures, and the WACV
+LaTeX template files keep their own terms.
