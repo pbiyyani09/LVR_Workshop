@@ -20,6 +20,7 @@ MECH = {d: json.load(open(f"runs/{d}/mechanism.json")) for d in ("ham", "aptos",
 EXTRAS = {d: json.load(open(f"runs/{d}/extras.json")) for d in ("ham", "aptos")}
 CV = json.load(open("runs/aptos/cv_h4.json"))
 PH = {d: json.load(open(f"runs/{d}/probe_heads.json")) for d in ("ham", "aptos")}
+CR = json.load(open("runs/camera_ready.json"))
 CUBP = json.load(open("runs/cub/probe_acc.json"))
 S1P = json.load(open("runs/step1_probe_acc.json"))
 NAMES = [("slotdx", r"\method{} ($T{=}3$)"), ("b4", r"\method{} $T{=}1$ (B4)"), ("b3", "Untied unroll (B3)"),
@@ -51,7 +52,7 @@ def write(name, body):
     width = r"\textwidth" if r"\begin{table*}" in body else r"\columnwidth"
     body = re.sub(r"(\\begin\{tabular\}.*?\\end\{tabular\})",
                   lambda m: r"\begin{adjustbox}{max width=" + width + "}" + m.group(1) + r"\end{adjustbox}", body, flags=re.S)
-    if name in ("h1.tex", "checks.tex", "zoom.tex"):  # wide main-paper tables may also sit at a page bottom
+    if name in ("checks.tex", "zoom.tex"):  # wide main-paper tables may also sit at a page bottom
         body = body.replace(r"\begin{table*}[t]", r"\begin{table*}[!tb]")
     if name.startswith("s_"):  # two-column supplement: column tables near their text, wide tables at page tops
         body = (body.replace(r"\begin{table}[t]", r"\begin{table*}[!tb]").replace(r"\end{table}", r"\end{table*}")
@@ -117,7 +118,7 @@ Head & macro-AUC & QWK & QWK & QWK & top-1 (\%) & (M) & (M) \\
 # ------------------------------------------------------------------ Table 2: hypothesis verdicts
 def table_verdicts():
     H, A, C = N["ham"], N["aptos"], N["cub"]
-    s1 = lambda d: d["analysis"]["slotdx"]["swap"]["1"]["diff"]["adopt_minus_chance"]
+    s1 = lambda ds: CR[ds]["calibrated"]["slotdx"]["adopt_gain"]
     ab = lambda d: d["analysis"]["slotdx"]["ablation"]["1"]["bh"]
     lmf = lambda d: d["analysis"]["slotdx"]["probe_lmf"]
     mk = lambda ok: r"\cmark" if ok else r"\xmark"
@@ -129,9 +130,7 @@ def table_verdicts():
               f"{mk(h1['cub'][1] > 0)} ${100 * h1['cub'][0]:+.2f}$ pts"]
     row_h2 = [f"{mk(False)} ${lmf(H)[0]:+.3f}$", f"{mk(False)} ${lmf(A)[0]:+.3f}$", "--", "--",
               f"{mk(False)} ${100 * CUBP['last_minus_first'][0]:+.2f}$ pts"]
-    row_h3 = [f"{mk(True)} ${s1(H)[0]:.2f}$", f"{mk(True)} ${s1(A)[0]:.2f}$",
-              f"{mk(True)} ${ext_s['messidor']['adopt_minus_chance_t1'][0]:.2f}$", f"{mk(True)} ${ext_s['idrid']['adopt_minus_chance_t1'][0]:.2f}$",
-              f"{mk(True)} ${s1(C)[0]:.2f}$"]
+    row_h3 = [f"{mk(True)} ${s1(d)[0]:.2f}$" for d in ("ham", "aptos", "messidor", "idrid", "cub")]
     row_h4 = [f"{mk(True)} {ab(H)[0]:.1f}/56", f"{mk(False)} {ab(A)[0]:.1f}/40",
               f"{mk(True)} {ext_s['messidor']['h4_bh'][0]:.1f}/40", f"{mk(True)} {ext_s['idrid']['h4_bh'][0]:.1f}/40",
               f"{mk(False)} {ab(C)[0]:.1f}/1600"]
@@ -148,7 +147,7 @@ Pre-declared hypothesis & HAM10000 & APTOS-2019 & Messidor-2 & IDRiD & CUB-200 \
 """ + "\n".join(f"{n} & " + " & ".join(r) + r" \\" for n, r in rows) + r"""
 \bottomrule
 \end{tabular}
-\caption{Verdicts of the four pre-declared hypotheses (\cref{sec:framework}) for \method{} ($T{=}3$), five seeds. \cmark{} means the pre-declared rule is met (95\% interval excludes zero in the stated direction; for H4, cells surviving Benjamini--Hochberg at $q{=}0.05$). H1 is measured in the primary metric (macro-AUC, QWK, top-1 accuracy). Messidor-2 and IDRiD are external test sets for the APTOS-2019 models; the probe test (H2) needs a training split and is not run on them. On APTOS-2019 the 366-image test set leaves H4 underpowered; the five-fold cross-validation gives $""" + f"{CV['summary']['1']['sig_bh'][0]:.1f}\\pm{CV['summary']['1']['sig_bh'][1]:.1f}" + r"""$/40 per fold (\cref{sec:s-h4}).}
+\caption{Verdicts of the four pre-declared hypotheses (\cref{sec:framework}) for \method{} ($T{=}3$), five seeds. \cmark{} means the pre-declared rule is met (95\% interval excludes zero in the stated direction, resampling test images; for H4, cells surviving Benjamini--Hochberg at $q{=}0.05$). H1 is measured in the primary metric (macro-AUC, QWK, top-1 accuracy). H3 is donor adoption above imbalance-aware chance (\cref{sec:framework}). Messidor-2 and IDRiD are external test sets for the APTOS-2019 models; the probe test (H2) needs a training split and is not run on them. On APTOS-2019 the 366-image test set leaves H4 underpowered; the five-fold cross-validation gives $""" + f"{CV['summary']['1']['sig_bh'][0]:.1f}\\pm{CV['summary']['1']['sig_bh'][1]:.1f}" + r"""$/40 per fold (\cref{sec:s-h4}).}
 \label{tab:verdicts}
 \end{table*}
 """
@@ -157,29 +156,30 @@ Pre-declared hypothesis & HAM10000 & APTOS-2019 & Messidor-2 & IDRiD & CUB-200 \
 
 # ------------------------------------------------------------------ Table 3: evidence vs iteration (zoom)
 def table_zoom():
-    comps = [("New evidence helps one read", "b4_zsame", "b4_zglobal"),
-             ("New evidence helps three reads", "slotdx_zoom", "slotdx_zglobal"),
-             ("Sequential access vs one read of everything", "slotdx_zoom", "b4_zsame"),
-             ("Three reads vs one read, same tokens", "slotdx_zsame", "b4_zsame")]
+    comps = [("New evidence helps one read", "b4_zsame", "b4_zglobal", "b4_za_same", "b4_f_v4_div0"),
+             ("New evidence helps three reads", "slotdx_zoom", "slotdx_zglobal", "slotdx_za_zoom", "slotdx_f_v4_div0"),
+             ("Sequential access vs one read of everything", "slotdx_zoom", "b4_zsame", "slotdx_za_zoom", "b4_za_same"),
+             ("Three reads vs one read, same tokens", "slotdx_zsame", "b4_zsame", "slotdx_za_same", "b4_za_same")]
     rows = []
-    for lab, a, b in comps:
+    for lab, a, b, a4, b4 in comps:
         cells = []
         for ds in ("ham", "aptos", "cub"):
             v = boot(ds, a, b)
             cells.append("--" if v is None else ci(v, scale=100 if ds == "cub" else 1))
+        cells.append(ci(boot("cub", a4, b4), scale=100))
         rows.append(f"{lab} & " + " & ".join(cells) + r" \\")
     body = r"""\begin{table*}[t]
 \centering
 \small
 \setlength{\tabcolsep}{6pt}
-\begin{tabular}{lccc}
+\begin{tabular}{lcccc}
 \toprule
-Comparison & HAM10000 & APTOS-2019 & CUB-200 (pts) \\
+Comparison & HAM10000 & APTOS-2019 & CUB-200 (pts) & CUB-200, 4 views (pts) \\
 \midrule
 """ + "\n".join(rows) + r"""
 \bottomrule
 \end{tabular}
-\caption{Evidence versus iteration. Step 1 reads the global tokens; ``new evidence'' adds four $2\times$-zoomed quadrants (1{,}024 / 2{,}304 extra tokens). Seed-pooled paired bootstrap, 95\% intervals, five seeds; bold intervals exclude zero. These runs use one training view (no flip augmentation) for all variants.}
+\caption{Evidence versus iteration. Step 1 reads the global tokens; ``new evidence'' adds four $2\times$-zoomed quadrants (1{,}024 / 2{,}304 extra tokens). Seed-pooled paired bootstrap, 95\% intervals, five seeds; bold intervals exclude zero. The first three data columns use one training view (no flip augmentation); the last uses the four flip views of the main results, with no diversity loss and the learning rate selected from $\{3{\cdot}10^{-4}, 10^{-3}\}$ on validation.}
 \label{tab:zoom}
 \end{table*}
 """
@@ -218,6 +218,13 @@ Head & """ + " & ".join(hdr[k] for k in keys) + r""" & FLOPs (M) \\
     write("s_full.tex", "\n".join(out))
 
 
+def seed_diffs(ds, a, b, scale):
+    A, B = load("runs", ds, a), load("runs", ds, b)
+    y = y_of(ds)
+    k = min(len(A), len(B))
+    return scale * np.array([primary(A[i]["probs"], y, ds) - primary(B[i]["probs"], y, ds) for i in range(k)])
+
+
 def table_s_h1():
     order = [("b4", "B4 ($T{=}1$)"), ("b3", "B3"), ("b2f", "B2F"), ("b2d", "B2D"), ("b2", "B2"), ("ap", "AP"), ("b1", "B1"), ("sa", "SA"), ("rg", "RG")]
     rows = []
@@ -225,7 +232,7 @@ def table_s_h1():
         cells = [ci(N[ds]["h1"][m], scale=100 if ds == "cub" else 1) if m in N[ds]["h1"] else "--" for ds in ("ham", "aptos", "cub")]
         cells += [ci(EXT[e]["h1"][m]) if m in EXT[e]["h1"] else "--" for e in ("messidor", "idrid")]
         rows.append(f"{nm} & " + " & ".join(cells) + r" \\")
-    write("h1.tex", r"""\begin{table*}[t]
+    write("s_h1.tex", r"""\begin{table*}[t]
 \centering
 \scriptsize
 \begin{tabular}{lccccc}
@@ -235,9 +242,35 @@ def table_s_h1():
 """ + "\n".join(rows) + r"""
 \bottomrule
 \end{tabular}
-\caption{Primary-metric difference between \method{} ($T{=}3$) and every control, seed-pooled paired bootstrap (1{,}000 test resamples, five seeds); bold intervals exclude zero.}
-\label{tab:h1}
+\caption{Primary-metric difference between \method{} ($T{=}3$) and every control, seed-pooled paired bootstrap (1{,}000 test resamples, five seeds); bold intervals exclude zero. Intervals resample test images only and are not corrected for multiple comparisons.}
+\label{tab:s-h1}
 \end{table*}
+""")
+    rows = []
+    for m, nm in (("b4", "B4 ($T{=}1$)"), ("b2f", "B2F"), ("b2d", "B2D")):
+        cells, seeds = [], []
+        for ds in ("ham", "aptos", "cub"):
+            sc = 100 if ds == "cub" else 1
+            cells.append(ci(N[ds]["h1"][m], scale=sc))
+            d = seed_diffs(ds, "slotdx", m, sc)
+            p = 2 if ds == "cub" else 3
+            seeds.append(f"${d.mean():+.{p}f}\\pm{d.std(ddof=1):.{p}f}$ ({int((d > 0).sum())}/{len(d)})")
+        rows.append(f"{nm} & " + " & ".join(cells) + r" \\")
+        rows.append(r"\quad per seed & " + " & ".join(seeds) + r" \\")
+    write("h1.tex", r"""\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lccc}
+\toprule
+\method{} minus & HAM10000 & APTOS-2019 & CUB-200 (pts) \\
+\midrule
+""" + "\n".join(rows) + r"""
+\bottomrule
+\end{tabular}
+\caption{Primary-metric difference from the single-step and compute-matched heads. First line: seed-pooled paired bootstrap over test images (bold excludes zero), not corrected for multiple comparisons. Second line: mean$\pm$std over the five training seeds, with the number of seeds in which \method{} is higher. All comparisons, including the external sets, are in \cref{tab:s-h1}.}
+\label{tab:h1}
+\end{table}
 """)
 
 
@@ -352,7 +385,7 @@ Variant & AUC (seeds) & Adopt. & QWK (seeds) & Adopt. \\
 """ + "\n".join(rows) + r"""
 \bottomrule
 \end{tabular}
-\caption{Component and architectural ablations (primary metric, number of seeds in brackets; swap adoption above chance at the last $t^\star$, seed 0). Seed standard deviation of the full model is $\approx$0.002 (HAM10000) and $\approx$0.012 (APTOS-2019).}
+\caption{Component and architectural ablations (primary metric, number of seeds in brackets; swap adoption above $1/C$ at the last $t^\star$, seed 0). Seed standard deviation of the full model is $\approx$0.002 (HAM10000) and $\approx$0.012 (APTOS-2019).}
 \label{tab:s-ablations}
 \end{table}
 """)
@@ -364,12 +397,14 @@ def table_s_training():
     for ds in ("ham", "aptos"):
         sel = json.load(open(f"runs/{ds}/selected_fix.json"))
         for lab, a, b in (("State dropout ($T{=}3$ vs $T{=}1$)", sel["slotdx_sd"], "b4"), ("Token dropout ($T{=}3$ vs $T{=}1$ + same)", sel["slotdx_tk"], sel["b4_tk"]),
-                          ("Per-step supervision recipe", "slotdx_A", "b4_A"), ("Unfrozen last 2 blocks", "slotdx_unfrozen", "b4_unfrozen")):
+                          ("Per-step supervision recipe", "slotdx_A", "b4_A"), ("Unfrozen last 2 blocks", "slotdx_unfrozen", "b4_unfrozen"),
+                          ("Unfrozen, \\method{} vs B2D", "slotdx_unfrozen", "b2d_unfrozen")):
             v = boot(ds, a, b)
             rows.append(f"{'HAM10000' if ds == 'ham' else 'APTOS-2019'} & {lab} & {'--' if v is None else ci(v)} \\\\")
         rows.append(r"\midrule")
     for lab, a, b in (("4 flip views, $\\lambda_{div}{=}0.1$ (standard)", "slotdx", "b4"), ("4 flip views, $\\lambda_{div}{=}0$", "slotdx_f_v4_div0", "b4_f_v4_div0"),
-                      ("1 view, $\\lambda_{div}{=}0.1$", "slotdx_f_v1_divsel", "b4_f_v1_divsel"), ("1 view, $\\lambda_{div}{=}0$", "slotdx_zglobal", "b4_zglobal")):
+                      ("1 view, $\\lambda_{div}{=}0.1$", "slotdx_f_v1_divsel", "b4_f_v1_divsel"), ("1 view, $\\lambda_{div}{=}0$", "slotdx_zglobal", "b4_zglobal"),
+                      ("Unfrozen last 2 blocks", "slotdx_unfrozen", "b4_unfrozen"), ("Unfrozen, \\method{} vs B2D", "slotdx_unfrozen", "b2d_unfrozen")):
         v = boot("cub", a, b)
         rows.append(f"CUB-200 & {lab} & {'--' if v is None else ci(v, scale=100)} \\\\")
     write("training.tex", r"""\begin{table}[t]
@@ -383,7 +418,7 @@ Data & Intervention & $T{=}3$ minus $T{=}1$ [95\% CI] \\
 """ + "\n".join(rows) + r"""
 \bottomrule
 \end{tabular}
-\caption{Can training make iteration useful? Each row compares the three-step head with a one-step head trained identically (primary metric; CUB in accuracy points). Fixes were pre-registered with selection on validation only; the unfrozen control fine-tunes the last two DINOv2 blocks (three seeds); per-step supervision adds balanced softmax, label smoothing, EMA and flip TTA (three seeds).}
+\caption{Can training make iteration useful? Each row compares the three-step head with a one-step head trained identically (primary metric; CUB in accuracy points). Fixes were pre-declared with selection on validation only; the unfrozen control fine-tunes the last two DINOv2 blocks (five seeds); per-step supervision adds balanced softmax, label smoothing, EMA and flip TTA (three seeds; on HAM10000, accuracy $+1.2$ and balanced accuracy $-1.2$ points). The CUB row with one view and $\lambda_{div}{=}0$ uses the same runs as ``Global tokens'' in \cref{tab:s-uu}.}
 \label{tab:training}
 \end{table}
 """)
@@ -452,7 +487,8 @@ def table_s_external():
             if not a:
                 continue
             h4 = f"{a['h4_bh'][0]:.1f}$\\pm${a['h4_bh'][1]:.1f}" if "h4_bh" in a else "--"
-            rows.append(f"{title} (n={EXT[e]['n']}) & {nm} & ${a['adopt_minus_chance_t1'][0]:.2f}\\pm{a['adopt_minus_chance_t1'][1]:.2f}$ & ${a['gauss_adopt_t1']:+.2f}$ & ${a['image_swap_adopt_t1']:+.2f}$ & {h4} \\\\")
+            c = CR[e]["calibrated"][m]
+            rows.append(f"{title} (n={EXT[e]['n']}) & {nm} & ${c['adopt_gain'][0]:.2f}\\pm{c['adopt_gain'][1]:.2f}$ & ${c['bal_gain'][0]:.2f}\\pm{c['bal_gain'][1]:.2f}$ & ${c['gauss'] - c['gauss_unused']:+.2f}$ & {h4} \\\\")
     cv = CV["summary"]
     rows.append(r"\midrule")
     rows.append(f"APTOS-2019 5-fold CV (n=3{{,}}296) & \\method & -- & -- & -- & {cv['1']['sig_bh'][0]:.1f}$\\pm${cv['1']['sig_bh'][1]:.1f} \\\\")
@@ -462,12 +498,12 @@ def table_s_external():
 \setlength{\tabcolsep}{2pt}
 \begin{tabular}{llcccc}
 \toprule
-Test set & Head & Adopt.$-$chance & Gauss.\ null & Image swap & H4 (FDR/40) \\
+Test set & Head & Adoption & Balanced donors & Gauss.\ null & H4 (FDR/40) \\
 \midrule
 """ + "\n".join(rows) + r"""
 \bottomrule
 \end{tabular}
-\caption{Causal tests on external data (APTOS-2019-trained heads, $t^\star{=}1$, five seeds) and the APTOS-2019 cross-validated slot ablation (per fold, mean$\pm$std over five folds). The Gaussian null and the image swap stay near or below zero.}
+\caption{Causal tests on external data (APTOS-2019-trained heads, $t^\star{=}1$, five seeds) and the APTOS-2019 cross-validated slot ablation (per fold, mean$\pm$std over five folds). Adoption is above imbalance-aware chance; balanced donors draw the donor class uniformly first. The effect is weak on Messidor-2 and the Gaussian null stays at chance.}
 \label{tab:external}
 \end{table}
 """)

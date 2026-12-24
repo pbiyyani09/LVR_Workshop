@@ -57,7 +57,10 @@ CONFIGS = [("SlotDx T=3", "slotdx", "b4"), ("SlotDx T=2", "slotdx_T2", "b4"), ("
            ("+ state dropout", "FIX_SD", "b4"), ("+ token dropout", "FIX_TK", "FIX_B4TK"),
            ("Zoom: new evidence per step", "slotdx_zoom", "b4_zsame"), ("Zoom tokens, same every step", "slotdx_zsame", "b4_zsame"),
            ("Global tokens (zoom setup)", "slotdx_zglobal", "b4_zglobal"),
-           ("No diversity loss", "slotdx_f_v4_div0", "b4_f_v4_div0"), ("No augmentation", "slotdx_f_v1_divsel", "b4_f_v1_divsel")]
+           ("No diversity loss", "slotdx_f_v4_div0", "b4_f_v4_div0"), ("No augmentation", "slotdx_f_v1_divsel", "b4_f_v1_divsel"),
+           ("Slot Attention", "sa", "sa_T1"), ("Recurrent glimpse", "rg", "rg_T1"),
+           ("Zoom, 4 views: new evidence per step", "slotdx_za_zoom", "b4_za_same"),
+           ("Zoom, 4 views: same every step", "slotdx_za_same", "b4_za_same")]
 
 
 def resolve(ds, name):

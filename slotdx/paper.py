@@ -130,10 +130,10 @@ def figures(N):
     w = 0.2
     for i, m in enumerate(["slotdx", "b3", "sa", "rg"]):
         for k, ds in enumerate(DS):
-            s = N[ds]["analysis"][m]["swap"]["1"]["diff"]["adopt_minus_chance"]
+            s = json.load(open("runs/camera_ready.json"))[ds]["calibrated"][m]["adopt_gain"]
             ax[1].bar(k + (i - 1.5) * w, s[0], w, yerr=s[1], color=COL[m], capsize=2,
                       label={"slotdx": "SlotDx", "b3": "B3 (untied)", "sa": "Slot Attention", "rg": "Rec. glimpse"}[m] if k == 0 else None)
-    ax[1].axhline(0, color="k", lw=0.5); ax[1].set_xticks([0, 1], ["HAM", "APTOS"]); ax[1].set_ylabel("donor adoption above chance (t*=1)")
+    ax[1].axhline(0, color="k", lw=0.5); ax[1].set_xticks([0, 1], ["HAM", "APTOS"]); ax[1].set_ylabel("donor adoption above imbalance-aware chance (t*=1)", fontsize=7)
     ax[1].set_ylim(0, 0.75); ax[1].legend(fontsize=6, frameon=False, ncol=2, loc="upper center"); ax[1].set_title("(b)", loc="left")
     for k, ds in enumerate(DS):
         s = N[ds]["analysis"]["slotdx"]["swap"]
@@ -141,7 +141,7 @@ def figures(N):
             vals = [s[ts][c]["adopt_minus_chance"][0] for ts in ("0", "1")]
             ax[2].plot([0, 1], vals, "o-" if k == 0 else "s--", color=col,
                        label=f"{lab} ({'HAM' if ds == 'ham' else 'APTOS'})")
-    ax[2].axhline(0, color="k", lw=0.5); ax[2].set_xticks([0, 1], ["t*=0", "t*=1"]); ax[2].set_ylabel("adoption of donor class − chance")
+    ax[2].axhline(0, color="k", lw=0.5); ax[2].set_xticks([0, 1], ["t*=0", "t*=1"]); ax[2].set_ylabel("adoption of donor class − 1/C")
     ax[2].legend(fontsize=6, frameon=False); ax[2].set_title("(c)", loc="left")
     fig.tight_layout(); fig.savefig(f"{OUT}/figs/fig2_state_swap.pdf"); fig.savefig(f"{OUT}/figs/fig2_state_swap.png", dpi=200); plt.close(fig)
 

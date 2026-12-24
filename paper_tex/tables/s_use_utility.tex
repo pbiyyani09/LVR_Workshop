@@ -16,6 +16,8 @@ HAM10000 & + token dropout & 0.61 & $-0.000$ [$-0.003$, $+0.002$] \\
 HAM10000 & Zoom: new evidence per step & -- & $-0.002$ [$-0.005$, $+0.002$] \\
 HAM10000 & Zoom tokens, same every step & -- & $-0.001$ [$-0.003$, $+0.002$] \\
 HAM10000 & Global tokens (zoom setup) & -- & $-0.003$ [$-0.006$, $+0.000$] \\
+HAM10000 & Slot Attention & 0.25 & $+0.002$ [$-0.001$, $+0.006$] \\
+HAM10000 & Recurrent glimpse & 0.55 & $-0.002$ [$-0.007$, $+0.004$] \\
 \midrule
 APTOS-2019 & SlotDx T=3 & 0.67 & $-0.012$ [$-0.024$, $+0.000$] \\
 APTOS-2019 & SlotDx T=2 & 0.51 & {\boldmath $-0.024$ [$-0.044$, $-0.004$]} \\
@@ -27,6 +29,8 @@ APTOS-2019 & + token dropout & 0.66 & {\boldmath $-0.019$ [$-0.035$, $-0.003$]} 
 APTOS-2019 & Zoom: new evidence per step & -- & $+0.007$ [$-0.014$, $+0.025$] \\
 APTOS-2019 & Zoom tokens, same every step & -- & $+0.011$ [$-0.002$, $+0.025$] \\
 APTOS-2019 & Global tokens (zoom setup) & -- & $+0.001$ [$-0.011$, $+0.012$] \\
+APTOS-2019 & Slot Attention & 0.31 & $+0.005$ [$-0.006$, $+0.018$] \\
+APTOS-2019 & Recurrent glimpse & 0.66 & $-0.004$ [$-0.016$, $+0.008$] \\
 \midrule
 CUB-200 & SlotDx T=3 & 0.86 & {\boldmath $+0.72$ [$+0.38$, $+1.05$]} \\
 CUB-200 & Untied (B3) & 0.85 & $-0.03$ [$-0.38$, $+0.28$] \\
@@ -35,6 +39,10 @@ CUB-200 & Zoom tokens, same every step & 0.87 & {\boldmath $-0.61$ [$-0.90$, $-0
 CUB-200 & Global tokens (zoom setup) & 0.85 & {\boldmath $-0.43$ [$-0.72$, $-0.15$]} \\
 CUB-200 & No diversity loss & 0.85 & {\boldmath $+0.83$ [$+0.48$, $+1.18$]} \\
 CUB-200 & No augmentation & -- & $+0.33$ [$-0.02$, $+0.70$] \\
+CUB-200 & Slot Attention & 0.51 & {\boldmath $-1.00$ [$-1.31$, $-0.71$]} \\
+CUB-200 & Recurrent glimpse & 0.85 & {\boldmath $+0.38$ [$+0.08$, $+0.69$]} \\
+CUB-200 & Zoom, 4 views: new evidence per step & -- & {\boldmath $-1.10$ [$-1.48$, $-0.71$]} \\
+CUB-200 & Zoom, 4 views: same every step & -- & {\boldmath $-0.44$ [$-0.85$, $-0.04$]} \\
 \bottomrule
 \end{tabular}\end{adjustbox}
 \caption{Causal Use (CU) and Utility Gain (UG) for every configuration (UG in the primary metric; CUB in accuracy points). Each configuration is compared with its matched one-step model trained identically. CU from seed 0--4 where available.}

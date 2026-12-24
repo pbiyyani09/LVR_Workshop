@@ -8,10 +8,10 @@ Pre-declared hypothesis & HAM10000 & APTOS-2019 & Messidor-2 & IDRiD & CUB-200 \
 \midrule
 H1 utility: $T{=}3$ minus $T{=}1$ & \xmark $-0.000$ & \xmark $-0.012$ & \xmark $-0.016$ & \xmark $+0.019$ & \cmark $+0.72$ pts \\
 H2 sufficiency: probe last$-$first & \xmark $-0.002$ & \xmark $+0.003$ & -- & -- & \xmark $+0.13$ pts \\
-H3 causal use: donor adoption$-$chance & \cmark $0.53$ & \cmark $0.51$ & \cmark $0.16$ & \cmark $0.31$ & \cmark $0.85$ \\
+H3 causal use: donor adoption$-$chance & \cmark $0.37$ & \cmark $0.32$ & \cmark $0.04$ & \cmark $0.27$ & \cmark $0.85$ \\
 H4 slot necessity: FDR cells & \cmark 25.6/56 & \xmark 1.0/40 & \cmark 11.0/40 & \cmark 7.0/40 & \xmark 0.4/1600 \\
 \bottomrule
 \end{tabular}\end{adjustbox}
-\caption{Verdicts of the four pre-declared hypotheses (\cref{sec:framework}) for \method{} ($T{=}3$), five seeds. \cmark{} means the pre-declared rule is met (95\% interval excludes zero in the stated direction; for H4, cells surviving Benjamini--Hochberg at $q{=}0.05$). H1 is measured in the primary metric (macro-AUC, QWK, top-1 accuracy). Messidor-2 and IDRiD are external test sets for the APTOS-2019 models; the probe test (H2) needs a training split and is not run on them. On APTOS-2019 the 366-image test set leaves H4 underpowered; the five-fold cross-validation gives $4.0\pm3.2$/40 per fold (\cref{sec:s-h4}).}
+\caption{Verdicts of the four pre-declared hypotheses (\cref{sec:framework}) for \method{} ($T{=}3$), five seeds. \cmark{} means the pre-declared rule is met (95\% interval excludes zero in the stated direction, resampling test images; for H4, cells surviving Benjamini--Hochberg at $q{=}0.05$). H1 is measured in the primary metric (macro-AUC, QWK, top-1 accuracy). H3 is donor adoption above imbalance-aware chance (\cref{sec:framework}). Messidor-2 and IDRiD are external test sets for the APTOS-2019 models; the probe test (H2) needs a training split and is not run on them. On APTOS-2019 the 366-image test set leaves H4 underpowered; the five-fold cross-validation gives $4.0\pm3.2$/40 per fold (\cref{sec:s-h4}).}
 \label{tab:verdicts}
 \end{table*}
