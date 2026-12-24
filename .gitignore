@@ -239,7 +239,3 @@ paper_tex/*.aux
 paper_tex/*.log
 paper_tex/*.bbl
 paper_tex/*.blg
-!docs/*.zip
-# internal review documents (kept local, not shared)
-docs/WACV2027_results_check_and_revision.pdf
-paper/make_issues.py

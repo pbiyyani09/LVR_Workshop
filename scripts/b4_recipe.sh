@@ -1,6 +1,6 @@
 #!/bin/bash
 cd "$(dirname "$0")/.."  # run from the repo root
-# matched 1-step control for the LatentDx-A recipe (balanced softmax + label smoothing + EMA + TTA)
+# matched 1-step control for the performance recipe of perf.sh (balanced softmax + label smoothing + EMA + TTA)
 for ds in ham aptos; do
   read lr div <<< "$(python3 -c "import json;d=json.load(open('runs/$ds/selected/b4.json'));print(d['lr'], d.get('lambda_div',0.0))")"
   for s in 0 1 2; do

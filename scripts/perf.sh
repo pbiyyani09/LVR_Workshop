@@ -1,6 +1,6 @@
 #!/bin/bash
 cd "$(dirname "$0")/.."  # run from the repo root
-# LatentDx-A performance recipe (applied to every model, as in the draft's Table 1c); deep supervision only applies to SlotDx
+# performance recipe applied to every model; deep supervision only applies to SlotDx
 ds=$1
 for m in slotdx b2f b2 b1; do
   sel=runs/$ds/selected/$m.json
